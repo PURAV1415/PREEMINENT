@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String           @id @default(cuid())
+  email         String           @unique
+  passwordHash  String
+  name          String
+  role          String           @default("STUDENT")
+  accountStatus String           @default("ACTIVE")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  profile       StudentProfile?
+  questions     Question[]       @relation("QuestionAuthor")
+  attempts      TestAttempt[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  auditLogs     AuditLog[]
+}
+
+model StudentProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  academicClass String?
+  preferredExam String?
+  phone         String?
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Subject {
+  id        String     @id @default(cuid())
+  name      String
+  exam      String
+  chapters  Chapter[]
+  questions Question[]
+  tests     Test[]
+  @@unique([name, exam])
+}
+
+model Chapter {
+  id        String     @id @default(cuid())
+  name      String
+  subjectId String
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions Question[]
+  @@unique([name, subjectId])
+}
+
+model Question {
+  id            String           @id @default(cuid())
+  text          String
+  type          String
+  exam          String
+  academicClass String
+  difficulty    String           @default("MEDIUM")
+  status        String           @default("DRAFT")
+  options       QuestionOption[]
+  correctAnswer Json
+  explanation   String?
+  imageUrl      String?
+  marks         Decimal
+  negativeMarks Decimal          @default(0)
+  subjectId     String
+  chapterId     String?
+  createdById   String
+  subject       Subject          @relation(fields: [subjectId], references: [id])
+  chapter       Chapter?         @relation(fields: [chapterId], references: [id])
+  createdBy     User             @relation("QuestionAuthor", fields: [createdById], references: [id])
+  testQuestions TestQuestion[]
+  answers       AttemptAnswer[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  @@index([exam, academicClass, subjectId, status])
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String
+  label      String
+  text       String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model Test {
+  id                   String         @id @default(cuid())
+  name                 String
+  description          String?
+  instructions         String?
+  exam                 String
+  academicClass        String
+  type                 String
+  status               String         @default("DRAFT")
+  durationMinutes      Int
+  maxAttempts          Int            @default(1)
+  subscriptionRequired Boolean        @default(false)
+  startsAt             DateTime?
+  endsAt               DateTime?
+  subjectId            String?
+  subject              Subject?       @relation(fields: [subjectId], references: [id])
+  sections             TestSection[]
+  questions            TestQuestion[]
+  attempts             TestAttempt[]
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  @@index([exam, academicClass, status])
+}
+
+model TestSection {
+  id     String @id @default(cuid())
+  name   String
+  testId String
+  test   Test   @relation(fields: [testId], references: [id], onDelete: Cascade)
+}
+
+model TestQuestion {
+  testId     String
+  questionId String
+  position   Int
+  test       Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id])
+  @@id([testId, questionId])
+  @@unique([testId, position])
+}
+
+model TestAttempt {
+  id              String          @id @default(cuid())
+  userId          String
+  testId          String
+  status          String          @default("IN_PROGRESS")
+  startedAt       DateTime        @default(now())
+  endsAt          DateTime
+  submittedAt     DateTime?
+  score           Decimal?
+  maxScore        Decimal?
+  correctCount    Int             @default(0)
+  incorrectCount  Int             @default(0)
+  unansweredCount Int             @default(0)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  test            Test            @relation(fields: [testId], references: [id])
+  answers         AttemptAnswer[]
+  @@index([userId, status])
+}
+
+model AttemptAnswer {
+  id              String      @id @default(cuid())
+  attemptId       String
+  questionId      String
+  response        Json?
+  markedForReview Boolean     @default(false)
+  marksAwarded    Decimal?
+  attempt         TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question        Question    @relation(fields: [questionId], references: [id])
+  @@unique([attemptId, questionId])
+}
+
+model Subscription {
+  id                String    @id @default(cuid())
+  userId            String
+  status            String
+  startsAt          DateTime
+  endsAt            DateTime
+  providerReference String?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments          Payment[]
+  @@index([userId, status, endsAt])
+}
+
+model Payment {
+  id                String       @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  orderId           String       @unique
+  providerPaymentId String?      @unique
+  amount            Int
+  currency          String       @default("INR")
+  status            String       @default("CREATED")
+  user              User         @relation(fields: [userId], references: [id])
+  subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model AuditLog {
+  id       String   @id @default(cuid())
+  actorId  String
+  action   String
+  entity   String
+  entityId String?
+  metadata Json?
+  actor    User     @relation(fields: [actorId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

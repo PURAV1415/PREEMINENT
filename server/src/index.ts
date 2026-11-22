@@ -1,0 +1,770 @@
+import "dotenv/config";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
+import { z } from "zod";
+import { PrismaClient, Prisma } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+
+const env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  CLIENT_URL: z.string().url().default("http://localhost:5173"),
+  DATABASE_URL: z.string().min(1).optional(),
+  JWT_SECRET: z.string().min(32).default("local-development-secret-change-me-123"),
+}).parse(process.env);
+
+export const prisma = new PrismaClient();
+export const app = express();
+
+app.disable("x-powered-by");
+app.use(helmet());
+const allowedOrigins = new Set([
+  env.CLIENT_URL,
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error("Origin is not allowed by CORS"));
+  },
+  credentials: true,
+}));
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false }));
+
+app.get("/health", (_request, response) => {
+  response.json({ status: "ok", service: "preeminent-api", environment: env.NODE_ENV });
+});
+
+app.get("/api/health", async (_request, response, next) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    response.json({ status: "ok", databaseConfigured: Boolean(env.DATABASE_URL), databaseConnected: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const registerSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(72),
+  academicClass: z.enum(["CLASS_11", "CLASS_12"]).optional(),
+  preferredExam: z.enum(["JEE_MAIN", "JEE_ADVANCED", "MHT_CET", "NEET_UG"]).optional(),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(72),
+  portal: z.enum(["STUDENT", "ADMIN"]).default("STUDENT"),
+});
+
+function setSession(response: express.Response, user: { id: string; role: string }) {
+  const token = jwt.sign({ sub: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "7d" });
+  response.cookie("preeminent_session", token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+async function authenticated(request: express.Request) {
+  const token = request.cookies?.preeminent_session;
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
+    if (!payload.sub) return null;
+    return prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { profile: true },
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function requireAdmin(request: express.Request, response: express.Response, next: express.NextFunction) {
+  const user = await authenticated(request);
+  if (!user) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (user.role !== "ADMIN") {
+    response.status(403).json({ error: "Administrator access required." });
+    return;
+  }
+  next();
+}
+
+const testInputSchema = z.object({
+  name: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(2000).optional().nullable(),
+  exam: z.string().trim().min(2).max(50),
+  academicClass: z.string().trim().min(2).max(50),
+  type: z.string().trim().min(2).max(50).default("PRACTICE"),
+  status: z.enum(["DRAFT", "PUBLISHED", "ACTIVE", "ARCHIVED"]).default("DRAFT"),
+  durationMinutes: z.coerce.number().int().positive().max(1440),
+  maxAttempts: z.coerce.number().int().positive().max(100).default(1),
+  subscriptionRequired: z.boolean().default(false),
+});
+
+const questionInputSchema = z.object({
+  text: z.string().trim().min(2),
+  type: z.enum(["MCQ", "MSQ", "NUMERIC", "TEXT"]).default("MCQ"),
+  exam: z.string().trim().min(2).max(50),
+  academicClass: z.string().trim().min(2).max(50),
+  difficulty: z.enum(["EASY", "MEDIUM", "HARD"]).default("MEDIUM"),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+  subjectName: z.string().trim().min(2).max(100),
+  chapterName: z.string().trim().max(100).optional().nullable(),
+  correctAnswer: z.union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))]),
+  explanation: z.string().trim().max(5000).optional().nullable(),
+  marks: z.coerce.number().positive().max(100),
+  negativeMarks: z.coerce.number().min(0).max(100).default(0),
+  options: z.array(z.object({ label: z.string().trim().min(1).max(5), text: z.string().trim().min(1).max(1000) })).max(20).default([]),
+});
+
+app.post("/api/auth/register", async (request, response, next) => {
+  try {
+    const input = registerSchema.parse(request.body);
+    const existing = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
+    if (existing) {
+      response.status(409).json({ error: "An account with this email already exists." });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    const user = await prisma.user.create({
+      data: {
+        name: input.name,
+        email: input.email.toLowerCase(),
+        passwordHash,
+        profile: {
+          create: {
+            academicClass: input.academicClass ?? null,
+            preferredExam: input.preferredExam ?? null,
+          },
+        },
+      },
+      include: { profile: true },
+    });
+    setSession(response, user);
+    response.status(201).json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile } });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please check the registration details.", fields: error.flatten().fieldErrors });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.post("/api/auth/login", async (request, response, next) => {
+  try {
+    const input = loginSchema.parse(request.body);
+    const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() }, include: { profile: true } });
+    if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+      response.status(401).json({ error: "Invalid email or password." });
+      return;
+    }
+    if (user.accountStatus !== "ACTIVE") {
+      response.status(403).json({ error: "This account is suspended." });
+      return;
+    }
+    if (input.portal === "ADMIN" && user.role !== "ADMIN") {
+      response.status(403).json({ error: "This account does not have administrator access." });
+      return;
+    }
+    setSession(response, user);
+    response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile } });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please enter a valid email and password." });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.post("/api/auth/dev-admin", async (_request, response, next) => {
+  try {
+    const adminPasswordHash = await bcrypt.hash("Admin@12345", 10);
+    const admin = await prisma.user.upsert({
+      where: { email: "admin@preeminent.local" },
+      update: { role: "ADMIN", accountStatus: "ACTIVE" },
+      create: {
+        name: "Administrator",
+        email: "admin@preeminent.local",
+        passwordHash: adminPasswordHash,
+        role: "ADMIN",
+        accountStatus: "ACTIVE",
+      },
+      include: { profile: true },
+    });
+    setSession(response, admin);
+    response.json({ user: { id: admin.id, name: admin.name, email: admin.email, role: admin.role, profile: admin.profile } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/auth/dev-student", async (_request, response, next) => {
+  try {
+    const studentPasswordHash = await bcrypt.hash("Student@12345", 10);
+    const student = await prisma.user.upsert({
+      where: { email: "student@preeminent.local" },
+      update: { role: "STUDENT", accountStatus: "ACTIVE" },
+      create: {
+        name: "Demo Student",
+        email: "student@preeminent.local",
+        passwordHash: studentPasswordHash,
+        role: "STUDENT",
+        accountStatus: "ACTIVE",
+        profile: {
+          create: {
+            academicClass: "CLASS_11",
+            preferredExam: "JEE_MAIN",
+          },
+        },
+      },
+      include: { profile: true },
+    });
+    setSession(response, student);
+    response.json({ user: { id: student.id, name: student.name, email: student.email, role: student.role, profile: student.profile } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/auth/me", async (request, response) => {
+  const user = await authenticated(request);
+  if (!user) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile } });
+});
+
+app.post("/api/auth/logout", (_request, response) => {
+  response.clearCookie("preeminent_session", {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+  });
+  response.json({ ok: true });
+});
+
+app.get("/api/user/dashboard", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const [availableTestsCount, attempts, activeSubscription] = await Promise.all([
+      prisma.test.count({ where: { status: { in: ["PUBLISHED", "ACTIVE"] } } }),
+      prisma.testAttempt.findMany({
+        where: { userId: user.id },
+        include: { test: true },
+        orderBy: { startedAt: "desc" },
+        take: 10,
+      }),
+      prisma.subscription.findFirst({
+        where: { userId: user.id, status: "ACTIVE", endsAt: { gt: new Date() } },
+      }),
+    ]);
+
+    const completedAttempts = attempts.filter((a) => a.status === "SUBMITTED");
+    const avgScore = completedAttempts.length > 0
+      ? Math.round(
+          completedAttempts.reduce((sum, a) => {
+            const sc = Number(a.score ?? 0);
+            const msc = Number(a.maxScore ?? 0);
+            return sum + (msc > 0 ? (sc / msc) * 100 : 0);
+          }, 0) / completedAttempts.length
+        )
+      : null;
+
+    response.json({
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile },
+      metrics: {
+        availableTests: availableTestsCount,
+        completedTests: completedAttempts.length,
+        averageScore: avgScore !== null ? `${avgScore}%` : "--",
+        subscription: activeSubscription ? "Active Premium" : "Free Trial",
+      },
+      recentAttempts: attempts.map((a) => ({
+        id: a.id,
+        testId: a.testId,
+        testName: a.test.name,
+        exam: a.test.exam,
+        status: a.status,
+        startedAt: a.startedAt,
+        submittedAt: a.submittedAt,
+        score: a.score !== null ? Number(a.score) : null,
+        maxScore: a.maxScore !== null ? Number(a.maxScore) : null,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use("/api/admin", requireAdmin);
+
+app.get("/api/admin/overview", async (_request, response) => {
+  const [tests, questions, users, subjects] = await Promise.all([
+    prisma.test.count(),
+    prisma.question.count(),
+    prisma.user.count(),
+    prisma.subject.count(),
+  ]);
+  response.json({ counts: { tests, questions, users, subjects } });
+});
+
+app.get("/api/admin/tests", async (_request, response) => {
+  const tests = await prisma.test.findMany({
+    include: { subject: true, _count: { select: { questions: true, attempts: true } } },
+    orderBy: { updatedAt: "desc" },
+  });
+  response.json({ tests });
+});
+
+app.post("/api/admin/tests", async (request, response, next) => {
+  try {
+    const input = testInputSchema.parse(request.body);
+    const test = await prisma.test.create({ data: input });
+    response.status(201).json({ test });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please check the test details.", fields: error.flatten().fieldErrors });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.patch("/api/admin/tests/:id", async (request, response, next) => {
+  try {
+    const input = testInputSchema.partial().parse(request.body);
+    const test = await prisma.test.update({ where: { id: request.params.id }, data: input });
+    response.json({ test });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please check the test details.", fields: error.flatten().fieldErrors });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.delete("/api/admin/tests/:id", async (request, response) => {
+  await prisma.test.delete({ where: { id: request.params.id } });
+  response.json({ ok: true });
+});
+
+app.post("/api/admin/tests/:id/questions/auto", async (request, response, next) => {
+  try {
+    const test = await prisma.test.findUnique({ where: { id: request.params.id } });
+    if (!test) {
+      response.status(404).json({ error: "Test not found." });
+      return;
+    }
+    const questions = await prisma.question.findMany({
+      where: { exam: test.exam, academicClass: test.academicClass, status: { in: ["PUBLISHED", "DRAFT"] } },
+      orderBy: { createdAt: "asc" },
+    });
+    await prisma.testQuestion.deleteMany({ where: { testId: test.id } });
+    await prisma.testQuestion.createMany({
+      data: questions.map((question, index) => ({ testId: test.id, questionId: question.id, position: index + 1 })),
+      skipDuplicates: true,
+    });
+    response.json({ linked: questions.length });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/admin/questions", async (_request, response) => {
+  const questions = await prisma.question.findMany({
+    include: { subject: true, chapter: true, options: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  response.json({ questions });
+});
+
+app.post("/api/admin/questions", async (request, response, next) => {
+  try {
+    const input = questionInputSchema.parse(request.body);
+    const admin = await authenticated(request);
+    if (!admin) {
+      response.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const subject = await prisma.subject.upsert({
+      where: { name_exam: { name: input.subjectName, exam: input.exam } },
+      update: {},
+      create: { name: input.subjectName, exam: input.exam },
+    });
+    const chapter = input.chapterName
+      ? await prisma.chapter.upsert({
+          where: { name_subjectId: { name: input.chapterName, subjectId: subject.id } },
+          update: {},
+          create: { name: input.chapterName, subjectId: subject.id },
+        })
+      : null;
+    const question = await prisma.question.create({
+      data: {
+        text: input.text,
+        type: input.type,
+        exam: input.exam,
+        academicClass: input.academicClass,
+        difficulty: input.difficulty,
+        status: input.status,
+        correctAnswer: input.correctAnswer,
+        explanation: input.explanation ?? null,
+        marks: input.marks,
+        negativeMarks: input.negativeMarks,
+        subjectId: subject.id,
+        chapterId: chapter?.id ?? null,
+        createdById: admin.id,
+        options: { create: input.options },
+      },
+      include: { subject: true, chapter: true, options: true },
+    });
+    response.status(201).json({ question });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please check the question details.", fields: error.flatten().fieldErrors });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.delete("/api/admin/questions/:id", async (request, response) => {
+  await prisma.question.delete({ where: { id: request.params.id } });
+  response.json({ ok: true });
+});
+
+app.get("/api/admin/users", async (_request, response) => {
+  const users = await prisma.user.findMany({
+    select: { id: true, name: true, email: true, role: true, accountStatus: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  response.json({ users });
+});
+
+app.patch("/api/admin/users/:id", async (request, response, next) => {
+  try {
+    const input = z.object({
+      role: z.enum(["STUDENT", "TEACHER", "ADMIN"]).optional(),
+      accountStatus: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+    }).parse(request.body);
+    const user = await prisma.user.update({ where: { id: request.params.id }, data: input });
+    response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, accountStatus: user.accountStatus } });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Please check the user details." });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.get("/api/tests", async (_request, response) => {
+  const tests = await prisma.test.findMany({
+    where: { status: { in: ["PUBLISHED", "ACTIVE"] } },
+    include: { subject: true, _count: { select: { questions: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  response.json({ tests });
+});
+
+app.get("/api/tests/:id", async (request, response) => {
+  const test = await prisma.test.findFirst({
+    where: { id: request.params.id, status: { in: ["PUBLISHED", "ACTIVE"] } },
+    include: { subject: true, _count: { select: { questions: true } } },
+  });
+  if (!test) {
+    response.status(404).json({ error: "Test not found." });
+    return;
+  }
+  response.json({ test });
+});
+
+app.post("/api/tests/:id/start", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Please log in before starting a test." });
+      return;
+    }
+    const test = await prisma.test.findFirst({
+      where: { id: request.params.id, status: { in: ["PUBLISHED", "ACTIVE"] } },
+      include: {
+        questions: {
+          include: {
+            question: {
+              include: {
+                options: {
+                  orderBy: { label: "asc" },
+                },
+              },
+            },
+          },
+          orderBy: { position: "asc" },
+        },
+      },
+    });
+    if (!test) {
+      response.status(404).json({ error: "Test not found." });
+      return;
+    }
+    if (test.subscriptionRequired) {
+      const subscription = await prisma.subscription.findFirst({
+        where: { userId: user.id, status: "ACTIVE", endsAt: { gt: new Date() } },
+      });
+      if (!subscription) {
+        response.status(403).json({ error: "A premium subscription is required for this test." });
+        return;
+      }
+    }
+
+    const existing = await prisma.testAttempt.findFirst({
+      where: { userId: user.id, testId: test.id, status: "IN_PROGRESS" },
+      include: { answers: true },
+    });
+
+    let attempt = existing;
+
+    if (existing) {
+      if (existing.endsAt <= new Date()) {
+        await prisma.testAttempt.update({
+          where: { id: existing.id },
+          data: { status: "SUBMITTED", submittedAt: new Date() },
+        });
+        response.status(410).json({ error: "The previous attempt has expired." });
+        return;
+      }
+    } else {
+      const attemptCount = await prisma.testAttempt.count({ where: { userId: user.id, testId: test.id } });
+      if (attemptCount >= test.maxAttempts) {
+        response.status(409).json({ error: "Maximum attempts reached." });
+        return;
+      }
+      attempt = await prisma.testAttempt.create({
+        data: {
+          userId: user.id,
+          testId: test.id,
+          status: "IN_PROGRESS",
+          endsAt: new Date(Date.now() + test.durationMinutes * 60 * 1000),
+          maxScore: test.questions.reduce((total, item) => total + Number(item.question.marks), 0),
+        },
+        include: { answers: true },
+      });
+    }
+
+    if (!attempt) {
+      response.status(500).json({ error: "Unable to start or resume test attempt." });
+      return;
+    }
+
+    const answers = attempt.answers ?? [];
+    response.json({
+      attempt: {
+        id: attempt.id,
+        startedAt: attempt.startedAt,
+        endsAt: attempt.endsAt,
+        status: attempt.status,
+      },
+      test: {
+        id: test.id,
+        name: test.name,
+        instructions: test.instructions,
+        durationMinutes: test.durationMinutes,
+      },
+      questions: test.questions.map(({ question }) => ({
+        id: question.id,
+        text: question.text,
+        type: question.type,
+        marks: Number(question.marks),
+        negativeMarks: Number(question.negativeMarks),
+        options: question.options,
+        subject: null,
+      })),
+      answers: Object.fromEntries(answers.map((answer) => [answer.questionId, answer.response])),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/tests/attempts/:attemptId/answers/:questionId", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const attempt = await prisma.testAttempt.findFirst({
+      where: { id: request.params.attemptId, userId: user.id, status: "IN_PROGRESS" },
+    });
+    if (!attempt) {
+      response.status(404).json({ error: "Active attempt not found." });
+      return;
+    }
+    if (attempt.endsAt <= new Date()) {
+      response.status(410).json({ error: "The attempt has expired." });
+      return;
+    }
+    const input = z.object({ response: z.union([z.string(), z.number(), z.array(z.union([z.string(), z.number()])), z.null()]) }).parse(request.body);
+    const jsonResponse = input.response === null ? Prisma.JsonNull : (input.response as Prisma.InputJsonValue);
+    await prisma.attemptAnswer.upsert({
+      where: { attemptId_questionId: { attemptId: attempt.id, questionId: request.params.questionId } },
+      create: { attemptId: attempt.id, questionId: request.params.questionId, response: jsonResponse },
+      update: { response: jsonResponse },
+    });
+    response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      response.status(400).json({ error: "Invalid answer." });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const attempt = await prisma.testAttempt.findFirst({
+      where: { id: request.params.attemptId, userId: user.id },
+      include: {
+        test: { include: { questions: { include: { question: true }, orderBy: { position: "asc" } } } },
+        answers: true,
+      },
+    });
+    if (!attempt) {
+      response.status(404).json({ error: "Attempt not found." });
+      return;
+    }
+
+    const answerMap = new Map(attempt.answers.map((answer) => [answer.questionId, answer.response]));
+
+    const normalize = (value: unknown): string => {
+      if (value === undefined || value === null || value === "") return "";
+      if (Array.isArray(value)) {
+        return JSON.stringify(value.map((v) => String(v).trim().toUpperCase()).sort());
+      }
+      const str = String(value).trim();
+      if (str.includes(",")) {
+        return JSON.stringify(str.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean).sort());
+      }
+      const num = Number(str);
+      if (!isNaN(num) && str !== "") {
+        return `num:${num}`;
+      }
+      return JSON.stringify(str.toUpperCase());
+    };
+
+    const breakdown = attempt.test.questions.map((item) => {
+      const q = item.question;
+      const userAns = answerMap.get(q.id) ?? null;
+      const isAttempted = userAns !== null && userAns !== "" && !(Array.isArray(userAns) && userAns.length === 0);
+      const isCorrect = isAttempted && normalize(userAns) === normalize(q.correctAnswer);
+      return {
+        questionId: q.id,
+        text: q.text,
+        type: q.type,
+        marks: Number(q.marks),
+        negativeMarks: Number(q.negativeMarks),
+        userAnswer: userAns,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+        isCorrect,
+        isAttempted,
+      };
+    });
+
+    if (attempt.status !== "IN_PROGRESS") {
+      response.json({
+        result: {
+          id: attempt.id,
+          score: attempt.score !== null ? Number(attempt.score) : 0,
+          maxScore: attempt.maxScore !== null ? Number(attempt.maxScore) : 0,
+          correctCount: attempt.correctCount,
+          incorrectCount: attempt.incorrectCount,
+          unansweredCount: attempt.unansweredCount,
+          breakdown,
+        },
+      });
+      return;
+    }
+
+    let score = 0;
+    let correctCount = 0;
+    let incorrectCount = 0;
+
+    for (const item of breakdown) {
+      if (!item.isAttempted) continue;
+      if (item.isCorrect) {
+        score += item.marks;
+        correctCount++;
+      } else {
+        score -= item.negativeMarks;
+        incorrectCount++;
+      }
+    }
+
+    const maxScore = attempt.test.questions.reduce((total, item) => total + Number(item.question.marks), 0);
+    const unansweredCount = attempt.test.questions.length - correctCount - incorrectCount;
+    const submitted = await prisma.testAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        status: "SUBMITTED",
+        submittedAt: new Date(),
+        score,
+        maxScore,
+        correctCount,
+        incorrectCount,
+        unansweredCount,
+      },
+    });
+    response.json({
+      result: {
+        id: submitted.id,
+        score,
+        maxScore,
+        correctCount,
+        incorrectCount,
+        unansweredCount,
+        breakdown,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  console.error(error);
+  response.status(500).json({ error: "Internal server error" });
+});
+
+if (process.env.NODE_ENV !== "test") {
+  app.listen(env.PORT, () => console.log(`PREEMINENT API listening on port ${env.PORT}`));
+}
