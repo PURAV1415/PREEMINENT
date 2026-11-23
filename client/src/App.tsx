@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, BookOpen, CheckCircle2, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, CheckCircle2, GraduationCap, Home as HomeIcon, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
@@ -10,6 +10,160 @@ const tracks = [
   { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3 },
   { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck },
 ];
+
+export function BrandLogo() {
+  return (
+    <div className="brand">
+      <div className="brand-logo-container">
+        <svg viewBox="0 0 100 100" className="brand-logo-img" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="purpleRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#e879f9" />
+              <stop offset="50%" stopColor="#c084fc" />
+              <stop offset="100%" stopColor="#7c3aed" />
+            </linearGradient>
+            <filter id="purpleGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+          <path d="M 82 42 C 88 64 74 84 52 86 C 28 88 12 72 16 50 C 20 34 34 20 54 16 C 68 13 80 20 86 32" stroke="url(#purpleRing)" strokeWidth="4.5" strokeLinecap="round" filter="url(#purpleGlow)" />
+          {/* Graduation Cap */}
+          <polygon points="34,14 14,23 34,31 54,23" fill="#ffffff" stroke="#c084fc" strokeWidth="1.2" />
+          <path d="M 23 27 L 23 34 C 23 38 45 38 45 34 L 45 27" fill="#ffffff" stroke="#c084fc" strokeWidth="1.2" />
+          <path d="M 14 23 L 14 34 C 14 36 17 37 18 35 L 18 33" stroke="#e879f9" strokeWidth="2" strokeLinecap="round" />
+          {/* Letter P */}
+          <path d="M 40 34 L 40 74 M 40 36 L 56 36 C 66 36 72 43 72 50 C 72 58 65 64 54 64 L 40 64" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Open Book flourish */}
+          <path d="M 30 80 C 37 77 45 77 49 79 C 53 77 61 77 68 80 L 66 83 C 60 80 53 80 49 82 C 45 80 38 80 32 83 Z" fill="#e879f9" filter="url(#purpleGlow)" />
+        </svg>
+      </div>
+      <div className="brand-text-block">
+        <span className="brand-title">PREEMINENT</span>
+        <span className="brand-tagline">
+          <span className="tagline-dash">—</span> LEARN • PREPARE • ACHIEVE <span className="tagline-dash">—</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function ChooseYourClass() {
+  return (
+    <section className="class-selection-section">
+      <div className="cosmic-sparkle-stars" aria-hidden="true">
+        <span className="star-point star-p1">✦</span>
+        <span className="star-point star-p2">✦</span>
+        <span className="star-point star-p3">✦</span>
+        <span className="star-point star-p4">✦</span>
+        <span className="star-point star-p5">✦</span>
+        <span className="star-dot dot-1" />
+        <span className="star-dot dot-2" />
+        <span className="star-dot dot-3" />
+        <span className="star-dot dot-4" />
+        <div className="shooting-arc arc-right" />
+      </div>
+
+      <div className="class-section-header">
+        <h2 className="class-main-title">Choose Your Class</h2>
+        <div className="title-swoosh-wrap">
+          <svg viewBox="0 0 340 24" className="title-swoosh-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="titleSwooshGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.2" />
+                <stop offset="30%" stopColor="#a855f7" />
+                <stop offset="70%" stopColor="#c084fc" />
+                <stop offset="100%" stopColor="#e879f9" stopOpacity="0.8" />
+              </linearGradient>
+              <filter id="swooshGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+            <path d="M 12 18 C 90 2 240 4 330 14" stroke="url(#titleSwooshGrad)" strokeWidth="4.5" strokeLinecap="round" filter="url(#swooshGlow)" />
+          </svg>
+        </div>
+      </div>
+
+      <div className="class-cards-container">
+        {/* Class 11th Card */}
+        <Link to="/series?class=CLASS_11" className="class-glow-card">
+          <div className="card-burst-accents left-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">11</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">Class 11th</div>
+          <div className="class-card-icon">
+            <BookOpen size={48} strokeWidth={2.2} />
+          </div>
+        </Link>
+
+        {/* Class 12th Card */}
+        <Link to="/series?class=CLASS_12" className="class-glow-card">
+          <div className="card-burst-accents right-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">12</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">Class 12th</div>
+          <div className="class-card-icon">
+            <GraduationCap size={48} strokeWidth={2.2} />
+          </div>
+        </Link>
+      </div>
+
+      {/* Billowing Purple Nebula Clouds at bottom */}
+      <div className="purple-clouds-bottom" aria-hidden="true">
+        <svg viewBox="0 0 1440 240" preserveAspectRatio="none" className="clouds-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="cloudBackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#4c1d95" stopOpacity="0.8" />
+              <stop offset="50%" stopColor="#2e1065" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#581c87" stopOpacity="0.8" />
+            </linearGradient>
+            <linearGradient id="cloudMidGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#7e22ce" stopOpacity="0.75" />
+              <stop offset="30%" stopColor="#6b21a8" stopOpacity="0.85" />
+              <stop offset="70%" stopColor="#9333ea" stopOpacity="0.75" />
+              <stop offset="100%" stopColor="#7e22ce" stopOpacity="0.85" />
+            </linearGradient>
+            <linearGradient id="cloudFrontGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#a855f7" stopOpacity="0.7" />
+              <stop offset="25%" stopColor="#c084fc" stopOpacity="0.6" />
+              <stop offset="60%" stopColor="#7c3aed" stopOpacity="0.8" />
+              <stop offset="85%" stopColor="#a855f7" stopOpacity="0.75" />
+              <stop offset="100%" stopColor="#c084fc" stopOpacity="0.6" />
+            </linearGradient>
+          </defs>
+          <path d="M 0 240 L 0 130 C 80 80, 190 120, 290 85 C 410 40, 540 100, 700 70 C 880 35, 1040 110, 1190 65 C 1310 30, 1380 90, 1440 100 L 1440 240 Z" fill="url(#cloudBackGrad)" />
+          <path d="M 0 240 L 0 160 C 110 110, 220 150, 340 125 C 480 95, 610 160, 760 130 C 920 100, 1070 170, 1220 125 C 1330 90, 1390 145, 1440 135 L 1440 240 Z" fill="url(#cloudMidGrad)" />
+          <path d="M 0 240 L 0 190 C 130 160, 240 210, 390 180 C 560 150, 690 220, 850 185 C 1020 150, 1180 215, 1310 180 C 1380 160, 1420 185, 1440 180 L 1440 240 Z" fill="url(#cloudFrontGrad)" />
+        </svg>
+      </div>
+    </section>
+  );
+}
 
 export function App() {
   const location = useLocation();
@@ -36,13 +190,11 @@ export function App() {
 }
 
 function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open: boolean) => void }) {
-
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Link className="brand" to="/" aria-label="PREEMINENT home">
-          <span className="brand-mark">P</span>
-          <span>PREEMINENT</span>
+        <Link to="/" aria-label="PREEMINENT home">
+          <BrandLogo />
         </Link>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
@@ -50,14 +202,16 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         <nav className={menuOpen ? "main-nav open" : "main-nav"}>
           <a href="#series">Test Series</a>
           <a href="#approach">Our approach</a>
-          <a href="#pricing">Pricing</a>
-          <Link to="/admin" style={{ color: "#e78c55", fontWeight: 700 }}>⚡ Admin</Link>
+          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>⚡ Admin</Link>
           <Link className="nav-login" to="/login">Log in</Link>
-          <Link className="button button-small" to="/register">Start preparing <ArrowRight size={16} /></Link>
+          <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
+          <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
         </nav>
       </header>
 
       <main>
+        <ChooseYourClass />
+
         <section className="hero">
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> Built for ambitious learners</div>
@@ -94,7 +248,11 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
 
         <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Razorpay when configured.</p><Link className="button" to="/register">Get started <ArrowRight size={17} /></Link></div></section>
       </main>
-      <footer><Link className="brand" to="/"><span className="brand-mark">P</span><span>PREEMINENT</span></Link><span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span><span>Built for the next attempt.</span></footer>
+      <footer>
+        <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
+        <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
+        <span>Built for the next attempt.</span>
+      </footer>
     </div>
   );
 }
@@ -114,12 +272,14 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
   return (
     <div className="app-shell inner-shell">
       <header className="site-header">
-        <Link className="brand" to="/"><span className="brand-mark">P</span><span>PREEMINENT</span></Link>
+        <Link to="/" aria-label="PREEMINENT home">
+          <BrandLogo />
+        </Link>
         <nav className="main-nav">
-          <Link to="/">Home</Link>
+          <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
-          <Link to="/pricing">Pricing</Link>
-          <Link to="/admin" style={{ color: "#e78c55", fontWeight: 700 }}>⚡ Admin</Link>
+          <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
+          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>⚡ Admin</Link>
           {currentUser ? (
             <>
               <Link to="/dashboard">Dashboard</Link>
@@ -153,6 +313,10 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
 function SeriesPage() {
   const [tests, setTests] = useState<Array<{ id: string; name: string; exam: string; academicClass: string; durationMinutes: number; _count: { questions: number } }>>([]);
   const [loading, setLoading] = useState(true);
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const classFilter = searchParams.get("class");
+
   useEffect(() => {
     fetch(`${apiUrl}/tests`, { credentials: "include" })
       .then((response) => response.ok ? readJson<{ tests?: typeof tests }>(response) : { tests: [] })
@@ -160,11 +324,22 @@ function SeriesPage() {
       .catch(() => setTests([]))
       .finally(() => setLoading(false));
   }, []);
+
+  const displayTests = classFilter
+    ? tests.filter((t) => t.academicClass === classFilter || t.academicClass.toLowerCase().includes(classFilter.toLowerCase().replace("class_", "")))
+    : tests;
+
   return (
     <section className="content-card">
-      {loading ? <p className="muted">Loading test series...</p> : tests.length === 0 ? (
+      {classFilter && (
+        <div style={{ marginBottom: "18px", display: "flex", alignItems: "center", gap: "10px" }}>
+          <span className="series-tag">Filter: {classFilter.replace("_", " ")}</span>
+          <Link to="/series" style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline" }}>Clear filter</Link>
+        </div>
+      )}
+      {loading ? <p className="muted">Loading test series...</p> : displayTests.length === 0 ? (
         <div className="empty-state"><BookOpen size={30} /><h2>No tests published yet</h2><p>Published test series will appear here once they are added by an administrator.</p></div>
-      ) : <div className="series-grid">{tests.map((test) => <article className="series-card" key={test.id}><span className="series-tag">{test.exam.replaceAll("_", " ")}</span><h2>{test.name}</h2><p>{test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}</p><Link className="button button-small" to={`/test/${test.id}`}>View test <ArrowRight size={16} /></Link></article>)}</div>}
+      ) : <div className="series-grid">{displayTests.map((test) => <article className="series-card" key={test.id}><span className="series-tag">{test.exam.replaceAll("_", " ")}</span><h2>{test.name}</h2><p>{test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}</p><Link className="button button-small" to={`/test/${test.id}`}>View test <ArrowRight size={16} /></Link></article>)}</div>}
     </section>
   );
 }
@@ -373,8 +548,8 @@ function TestPage() {
           <h2>{testName}</h2>
           <div className="result-score"><strong>{percentage}%</strong><span>{result.score} / {result.maxScore} marks</span></div>
           <section className="dashboard-grid">
-            <article className="metric-card"><span>Correct</span><strong style={{ color: "#2e7d32" }}>{result.correctCount}</strong></article>
-            <article className="metric-card"><span>Incorrect</span><strong style={{ color: "#c62828" }}>{result.incorrectCount}</strong></article>
+            <article className="metric-card"><span>Correct</span><strong style={{ color: "#4ade80" }}>{result.correctCount}</strong></article>
+            <article className="metric-card"><span>Incorrect</span><strong style={{ color: "#f87171" }}>{result.incorrectCount}</strong></article>
             <article className="metric-card"><span>Unanswered</span><strong>{result.unansweredCount}</strong></article>
             <article className="metric-card"><span>Final Score</span><strong>{result.score}</strong></article>
           </section>
@@ -391,14 +566,14 @@ function TestPage() {
           </div>
 
           {showReview && result.breakdown && (
-            <div style={{ marginTop: "32px", borderTop: "1px solid #e7ebf2", paddingTop: "24px" }}>
+            <div style={{ marginTop: "32px", borderTop: "1px solid rgba(168, 85, 247, 0.3)", paddingTop: "24px" }}>
               <h3 style={{ marginBottom: "18px" }}>Question-by-Question Review</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 {result.breakdown.map((item, idx) => (
-                  <article key={item.questionId} style={{ border: "1px solid #e7ebf2", borderRadius: "10px", padding: "18px", background: item.isCorrect ? "#f4faf5" : item.isAttempted ? "#fff6f6" : "#fbfcfe" }}>
+                  <article key={item.questionId} style={{ border: `1px solid ${item.isCorrect ? "#22c55e" : item.isAttempted ? "#ef4444" : "rgba(168, 85, 247, 0.3)"}`, borderRadius: "10px", padding: "18px", background: item.isCorrect ? "rgba(34, 197, 94, 0.12)" : item.isAttempted ? "rgba(239, 68, 68, 0.12)" : "rgba(18, 7, 42, 0.6)" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                       <strong>Question {idx + 1} ({item.type})</strong>
-                      <span style={{ fontSize: "12px", fontWeight: "bold", color: item.isCorrect ? "#2e7d32" : item.isAttempted ? "#c62828" : "#7a879d" }}>
+                      <span style={{ fontSize: "12px", fontWeight: "bold", color: item.isCorrect ? "#4ade80" : item.isAttempted ? "#f87171" : "#c084fc" }}>
                         {item.isCorrect ? `+${item.marks} marks (Correct)` : item.isAttempted ? `-${item.negativeMarks} marks (Incorrect)` : "0 marks (Unanswered)"}
                       </span>
                     </div>
@@ -429,7 +604,7 @@ function TestPage() {
           {error && <div className="form-error" role="alert">{error}</div>}
           <h2>{testMeta?.name ?? "Examination"}</h2>
           {testMeta?.description && <p>{testMeta.description}</p>}
-          <div style={{ display: "flex", gap: "16px", margin: "16px 0", fontSize: "14px", color: "#52617a" }}>
+          <div style={{ display: "flex", gap: "16px", margin: "16px 0", fontSize: "14px", color: "#d8b4fe" }}>
             <span><strong>Duration:</strong> {testMeta?.durationMinutes ?? 180} minutes</span>
             <span><strong>Questions:</strong> {testMeta?._count?.questions ?? 0}</span>
             <span><strong>Exam:</strong> {testMeta?.exam?.replaceAll("_", " ")}</span>
@@ -594,14 +769,14 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="auth-shell">
-      <Link className="brand auth-brand" to="/"><span className="brand-mark">P</span><span>PREEMINENT</span></Link>
+      <Link className="brand auth-brand" to="/"><BrandLogo /></Link>
       <main className="auth-card">
         <div className="eyebrow">{mode === "login" ? "WELCOME BACK" : "CREATE YOUR ACCOUNT"}</div>
         <h1>{mode === "login" ? "Continue preparing" : "Start preparing"}</h1>
         <p>{mode === "login" ? "Sign in to access your test series and progress." : "Create a local student account to use PREEMINENT."}</p>
 
-        <div style={{ margin: "16px 0", padding: "14px", background: "#f0f4fa", borderRadius: "10px", textAlign: "center" }}>
-          <small style={{ display: "block", color: "#52617a", fontWeight: "700", marginBottom: "8px", fontSize: "11px" }}>QUICK TESTING SHORTCUTS</small>
+        <div style={{ margin: "16px 0", padding: "14px", background: "rgba(124, 58, 237, 0.15)", border: "1px solid rgba(168, 85, 247, 0.3)", borderRadius: "10px", textAlign: "center" }}>
+          <small style={{ display: "block", color: "#c084fc", fontWeight: "700", marginBottom: "8px", fontSize: "11px" }}>QUICK TESTING SHORTCUTS</small>
           <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
             <button
               type="button"
@@ -930,7 +1105,7 @@ function AdminPage() {
           >
             ⚡ One-Click Sign In as Admin
           </button>
-          <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid #e7ebf2", fontSize: "12px", color: "#7a879d" }}>
+          <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid rgba(168, 85, 247, 0.3)", fontSize: "12px", color: "#d8b4fe" }}>
             Seeded Admin Account: <code>admin@preeminent.local</code> &nbsp;|&nbsp; Password: <code>Admin@12345</code>
           </div>
         </section>

@@ -46,3 +46,23 @@ npm run dev
 - **Demo Student** (`/dashboard`):
   - Email: `student@preeminent.local`
   - Password: `Student@12345`
+
+---
+
+## Deploy on Vercel
+
+The repository is configured for a single Vercel deployment:
+
+1. Import `PURAV1415/PREEMINENT` as a Vercel project.
+2. Keep the project root as the repository root. Do not set a separate root directory.
+3. Create a reachable MySQL database and set these Vercel environment variables:
+   - `DATABASE_URL`: pooled MySQL connection string for the hosted database.
+   - `JWT_SECRET`: a random string of at least 32 characters.
+   - `NODE_ENV`: `production`.
+   - `CLIENT_URL`: the deployed Vercel URL (for example, `https://project-name.vercel.app`).
+4. Apply the Prisma migrations to the hosted database:
+   ```bash
+   npx prisma migrate deploy --schema prisma/schema.prisma
+   npm run db:seed
+   ```
+5. Deploy the project. Vercel builds the React app from `client/` and serves Express from `api/index.ts` under `/api`.

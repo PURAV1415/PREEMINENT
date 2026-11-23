@@ -29,7 +29,7 @@ const allowedOrigins = new Set([
 ]);
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) {
+    if (!origin || allowedOrigins.has(origin) || origin.endsWith(".vercel.app")) {
       callback(null, true);
       return;
     }
@@ -342,7 +342,19 @@ app.get("/api/admin/tests", async (_request, response) => {
 app.post("/api/admin/tests", async (request, response, next) => {
   try {
     const input = testInputSchema.parse(request.body);
-    const test = await prisma.test.create({ data: input });
+    const test = await prisma.test.create({
+      data: {
+        name: input.name,
+        description: input.description ?? null,
+        exam: input.exam,
+        academicClass: input.academicClass,
+        type: input.type,
+        status: input.status,
+        durationMinutes: input.durationMinutes,
+        maxAttempts: input.maxAttempts,
+        subscriptionRequired: input.subscriptionRequired,
+      },
+    });
     response.status(201).json({ test });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -356,7 +368,20 @@ app.post("/api/admin/tests", async (request, response, next) => {
 app.patch("/api/admin/tests/:id", async (request, response, next) => {
   try {
     const input = testInputSchema.partial().parse(request.body);
-    const test = await prisma.test.update({ where: { id: request.params.id }, data: input });
+    const test = await prisma.test.update({
+      where: { id: request.params.id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.exam !== undefined ? { exam: input.exam } : {}),
+        ...(input.academicClass !== undefined ? { academicClass: input.academicClass } : {}),
+        ...(input.type !== undefined ? { type: input.type } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
+        ...(input.maxAttempts !== undefined ? { maxAttempts: input.maxAttempts } : {}),
+        ...(input.subscriptionRequired !== undefined ? { subscriptionRequired: input.subscriptionRequired } : {}),
+      },
+    });
     response.json({ test });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -437,7 +462,12 @@ app.post("/api/admin/questions", async (request, response, next) => {
         subjectId: subject.id,
         chapterId: chapter?.id ?? null,
         createdById: admin.id,
-        options: { create: input.options },
+        options: {
+          create: input.options.map((option) => ({
+            label: option.label,
+            text: option.text,
+          })),
+        },
       },
       include: { subject: true, chapter: true, options: true },
     });
@@ -765,6 +795,6 @@ app.use((error: unknown, _request: express.Request, response: express.Response, 
   response.status(500).json({ error: "Internal server error" });
 });
 
-if (process.env.NODE_ENV !== "test") {
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
   app.listen(env.PORT, () => console.log(`PREEMINENT API listening on port ${env.PORT}`));
 }
