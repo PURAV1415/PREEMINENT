@@ -15,28 +15,7 @@ export function BrandLogo() {
   return (
     <div className="brand">
       <div className="brand-logo-container">
-        <svg viewBox="0 0 100 100" className="brand-logo-img" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="purpleRing" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#e879f9" />
-              <stop offset="50%" stopColor="#c084fc" />
-              <stop offset="100%" stopColor="#7c3aed" />
-            </linearGradient>
-            <filter id="purpleGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2.5" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
-          </defs>
-          <path d="M 82 42 C 88 64 74 84 52 86 C 28 88 12 72 16 50 C 20 34 34 20 54 16 C 68 13 80 20 86 32" stroke="url(#purpleRing)" strokeWidth="4.5" strokeLinecap="round" filter="url(#purpleGlow)" />
-          {/* Graduation Cap */}
-          <polygon points="34,14 14,23 34,31 54,23" fill="#ffffff" stroke="#c084fc" strokeWidth="1.2" />
-          <path d="M 23 27 L 23 34 C 23 38 45 38 45 34 L 45 27" fill="#ffffff" stroke="#c084fc" strokeWidth="1.2" />
-          <path d="M 14 23 L 14 34 C 14 36 17 37 18 35 L 18 33" stroke="#e879f9" strokeWidth="2" strokeLinecap="round" />
-          {/* Letter P */}
-          <path d="M 40 34 L 40 74 M 40 36 L 56 36 C 66 36 72 43 72 50 C 72 58 65 64 54 64 L 40 64" stroke="#ffffff" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
-          {/* Open Book flourish */}
-          <path d="M 30 80 C 37 77 45 77 49 79 C 53 77 61 77 68 80 L 66 83 C 60 80 53 80 49 82 C 45 80 38 80 32 83 Z" fill="#e879f9" filter="url(#purpleGlow)" />
-        </svg>
+        <img src="/logo.png" alt="PREEMINENT" className="brand-logo-img" />
       </div>
       <div className="brand-text-block">
         <span className="brand-title">PREEMINENT</span>
@@ -771,45 +750,18 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
     <div className="auth-shell">
       <Link className="brand auth-brand" to="/"><BrandLogo /></Link>
       <main className="auth-card">
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "14px" }}>
+          <img src="/logo.png" alt="PREEMINENT Logo" style={{ width: 72, height: 72, borderRadius: "50%", filter: "drop-shadow(0 0 14px rgba(168, 85, 247, 0.7))" }} />
+        </div>
         <div className="eyebrow">{mode === "login" ? "WELCOME BACK" : "CREATE YOUR ACCOUNT"}</div>
         <h1>{mode === "login" ? "Continue preparing" : "Start preparing"}</h1>
-        <p>{mode === "login" ? "Sign in to access your test series and progress." : "Create a local student account to use PREEMINENT."}</p>
-
-        <div style={{ margin: "16px 0", padding: "14px", background: "rgba(124, 58, 237, 0.15)", border: "1px solid rgba(168, 85, 247, 0.3)", borderRadius: "10px", textAlign: "center" }}>
-          <small style={{ display: "block", color: "#c084fc", fontWeight: "700", marginBottom: "8px", fontSize: "11px" }}>QUICK TESTING SHORTCUTS</small>
-          <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-            <button
-              type="button"
-              className="button button-small"
-              onClick={async () => {
-                setBusy(true);
-                const res = await fetch(`${apiUrl}/auth/dev-admin`, { method: "POST", credentials: "include" });
-                if (res.ok) window.location.href = "/admin";
-                setBusy(false);
-              }}
-            >
-              ⚡ Quick Admin Login
-            </button>
-            <button
-              type="button"
-              className="button button-small button-secondary"
-              onClick={async () => {
-                setBusy(true);
-                const res = await fetch(`${apiUrl}/auth/dev-student`, { method: "POST", credentials: "include" });
-                if (res.ok) window.location.href = "/dashboard";
-                setBusy(false);
-              }}
-            >
-              👤 Quick Student Login
-            </button>
-          </div>
-        </div>
+        <p>{mode === "login" ? "Sign in with your username or email and password." : "Create a local student account to use PREEMINENT."}</p>
 
         <form onSubmit={submit}>
           {mode === "register" && <label>Full name<input name="name" autoComplete="name" required minLength={2} /></label>}
-          <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
+          <label>Username or Email address<input name="email" type="text" autoComplete="username" required /></label>
           <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "register" ? 8 : 1} /></label>
-            {mode === "login" && <label>Login as<select name="portal"><option value="STUDENT">Student</option><option value="ADMIN">Admin</option></select></label>}
+          {mode === "login" && <label>Login as<select name="portal"><option value="STUDENT">Student</option><option value="ADMIN">Admin</option></select></label>}
           {mode === "register" && <>
             <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
             <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
@@ -947,6 +899,41 @@ function AdminPage() {
   const [questions, setQuestions] = useState<AdminQuestion[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [message, setMessage] = useState("");
+  const [adminIdentifier, setAdminIdentifier] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminLoginError, setAdminLoginError] = useState("");
+  const [adminLoggingIn, setAdminLoggingIn] = useState(false);
+
+  async function handleAdminSignIn(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setAdminLoginError("");
+    setAdminLoggingIn(true);
+    try {
+      const res = await fetch(`${apiUrl}/auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: adminIdentifier.trim(),
+          password: adminPassword,
+          portal: "ADMIN",
+        }),
+      });
+      const data = await readJson<{ error?: string; user?: { role: string } }>(res);
+      if (!res.ok) {
+        throw new Error(data.error ?? "Invalid administrator credentials.");
+      }
+      if (data.user?.role !== "ADMIN") {
+        throw new Error("This account does not have administrator privileges.");
+      }
+      setUser(data.user);
+      await load();
+    } catch (err) {
+      setAdminLoginError(err instanceof Error ? err.message : "Unable to authenticate as admin.");
+    } finally {
+      setAdminLoggingIn(false);
+    }
+  }
 
   async function load() {
     const [overviewResponse, testsResponse, questionsResponse, usersResponse] = await Promise.all([
@@ -1076,38 +1063,74 @@ function AdminPage() {
   if (!user || user.role !== "ADMIN") {
     return (
       <PageShell title="Administration Portal">
-        <section className="content-card" style={{ maxWidth: 540, margin: "40px auto", textAlign: "center" }}>
-          <div className="eyebrow" style={{ justifyContent: "center" }}>ADMIN ACCESS</div>
-          <h2 style={{ margin: "14px 0" }}>Sign In to Admin Dashboard</h2>
-          <p className="muted" style={{ marginBottom: "24px" }}>
-            To manage test series, add questions, or view platform users, click the button below to instantly authenticate.
-          </p>
-          <button
-            className="button"
-            style={{ margin: "auto", fontSize: "15px", padding: "14px 28px" }}
-            type="button"
-            onClick={async () => {
-              setLoading(true);
-              try {
-                const res = await fetch(`${apiUrl}/auth/dev-admin`, { method: "POST", credentials: "include" });
-                if (res.ok) {
-                  setUser({ role: "ADMIN" });
-                  await load();
-                } else {
-                  setMessage("Unable to log in as admin.");
-                }
-              } catch {
-                setMessage("Network error connecting to server.");
-              } finally {
-                setLoading(false);
-              }
-            }}
-          >
-            ⚡ One-Click Sign In as Admin
-          </button>
-          <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid rgba(168, 85, 247, 0.3)", fontSize: "12px", color: "#d8b4fe" }}>
-            Seeded Admin Account: <code>admin@preeminent.local</code> &nbsp;|&nbsp; Password: <code>Admin@12345</code>
+        <section className="content-card" style={{ maxWidth: 460, margin: "40px auto", textAlign: "center" }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "16px" }}>
+            <img src="/logo.png" alt="PREEMINENT Logo" style={{ width: 84, height: 84, borderRadius: "50%", filter: "drop-shadow(0 0 16px rgba(168, 85, 247, 0.8))" }} />
           </div>
+          <div className="eyebrow" style={{ justifyContent: "center" }}>ADMIN ACCESS</div>
+          <h2 style={{ margin: "14px 0" }}>Admin Sign In</h2>
+          <p className="muted" style={{ marginBottom: "24px", fontSize: "14px" }}>
+            Enter your administrator username and password to log in.
+          </p>
+
+          {adminLoginError && (
+            <div className="form-error" role="alert" style={{ marginBottom: "16px", textAlign: "left" }}>
+              {adminLoginError}
+            </div>
+          )}
+
+          <form onSubmit={handleAdminSignIn} style={{ display: "flex", flexDirection: "column", gap: "16px", textAlign: "left" }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: 600, color: "#d8b4fe" }}>
+              Username or Email
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                value={adminIdentifier}
+                onChange={(e) => setAdminIdentifier(e.target.value)}
+                placeholder="Username or email (e.g. admin)"
+                style={{
+                  height: "44px",
+                  border: "1.5px solid rgba(168, 85, 247, 0.35)",
+                  borderRadius: "10px",
+                  padding: "0 14px",
+                  font: "inherit",
+                  color: "#ffffff",
+                  background: "rgba(12, 4, 28, 0.85)",
+                }}
+              />
+            </label>
+
+            <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: 600, color: "#d8b4fe" }}>
+              Password
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="Enter password"
+                style={{
+                  height: "44px",
+                  border: "1.5px solid rgba(168, 85, 247, 0.35)",
+                  borderRadius: "10px",
+                  padding: "0 14px",
+                  font: "inherit",
+                  color: "#ffffff",
+                  background: "rgba(12, 4, 28, 0.85)",
+                }}
+              />
+            </label>
+
+            <button
+              className="button auth-submit"
+              type="submit"
+              disabled={adminLoggingIn}
+              style={{ marginTop: "8px", width: "100%", justifyContent: "center" }}
+            >
+              {adminLoggingIn ? "Signing In..." : "Sign In to Admin Portal"}
+            </button>
+          </form>
         </section>
       </PageShell>
     );

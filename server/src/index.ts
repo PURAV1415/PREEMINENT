@@ -63,7 +63,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().email(),
+  email: z.string().trim().min(1),
   password: z.string().min(1).max(72),
   portal: z.enum(["STUDENT", "ADMIN"]).default("STUDENT"),
 });
@@ -171,9 +171,19 @@ app.post("/api/auth/register", async (request, response, next) => {
 app.post("/api/auth/login", async (request, response, next) => {
   try {
     const input = loginSchema.parse(request.body);
-    const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() }, include: { profile: true } });
+    const identifier = input.email.toLowerCase();
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: identifier },
+          { email: `${identifier}@preeminent.local` },
+          { name: identifier },
+        ],
+      },
+      include: { profile: true },
+    });
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
-      response.status(401).json({ error: "Invalid email or password." });
+      response.status(401).json({ error: "Invalid username/email or password." });
       return;
     }
     if (user.accountStatus !== "ACTIVE") {
@@ -188,7 +198,7 @@ app.post("/api/auth/login", async (request, response, next) => {
     response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile } });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      response.status(400).json({ error: "Please enter a valid email and password." });
+      response.status(400).json({ error: "Please enter a valid username/email and password." });
       return;
     }
     next(error);
