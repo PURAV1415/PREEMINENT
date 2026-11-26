@@ -278,8 +278,8 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
         <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
         <span>Built for the next attempt.</span>
-        <div className="founder-attribution">founder:-riddhimanerpagare</div>
       </footer>
+      <div className="founder-attribution">founder:-riddhimanerpagare</div>
     </div>
   );
 }
@@ -337,8 +337,8 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
         <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
         <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
         <span>Built for the next attempt.</span>
-        <div className="founder-attribution">founder:-riddhimanerpagare</div>
       </footer>
+      <div className="founder-attribution">founder:-riddhimanerpagare</div>
     </div>
   );
 }
