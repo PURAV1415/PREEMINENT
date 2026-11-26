@@ -241,6 +241,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         <nav className={menuOpen ? "main-nav open" : "main-nav"}>
           <a href="#series">Test Series</a>
           <a href="#approach">Our approach</a>
+          <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           <Link className="nav-login" to="/login">Log in</Link>
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
@@ -319,6 +320,7 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
           <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
+          <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           {currentUser ? (
             <>
@@ -397,7 +399,7 @@ function DifficultySelectionPage() {
         </Link>
       </div>
 
-      <div className="subject-cards-grid">
+      <div className="subject-cards-grid difficulty-cards-grid">
         {DIFFICULTY_LEVELS.map((level) => {
           const Icon = level.icon;
           return (
@@ -483,7 +485,7 @@ function SubjectSelectionPage() {
         </Link>
       </div>
 
-      <div className="subject-cards-grid">
+      <div className="subject-cards-grid difficulty-cards-grid">
         {subjects.map((item) => {
           const Icon = item.icon;
           return (
@@ -1069,7 +1071,12 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
       const data = await readJson<{ error?: string }>(response);
       if (!response.ok) throw new Error(data.error ?? "Unable to continue.");
       const portal = payload.portal;
-      window.location.href = mode === "login" && portal === "ADMIN" ? "/admin" : "/dashboard";
+      window.location.href =
+        mode === "login" && portal === "ADMIN"
+          ? "/admin"
+          : mode === "login" && portal === "TEACHER"
+            ? "/qp-setter"
+            : "/dashboard";
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Unable to continue.");
     } finally {
@@ -1092,7 +1099,16 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           {mode === "register" && <label>Full name<input name="name" autoComplete="name" required minLength={2} /></label>}
           <label>Username or Email address<input name="email" type="text" autoComplete="username" required /></label>
           <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "register" ? 8 : 1} /></label>
-          {mode === "login" && <label>Login as<select name="portal"><option value="STUDENT">Student</option><option value="ADMIN">Admin</option></select></label>}
+          {mode === "login" && (
+            <label>
+              Login as
+              <select name="portal">
+                <option value="STUDENT">Student</option>
+                <option value="TEACHER">Teacher (QP Setter)</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </label>
+          )}
           {mode === "register" && <>
             <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
             <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
