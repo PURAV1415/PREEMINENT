@@ -58,13 +58,13 @@ describe("PREEMINENT Backend API", () => {
     expect(res.status).toBe(401);
   });
 
-  it("allows admin login with seeded credentials", async () => {
+  it("allows admin login with username Admin and password Admin1q#", async () => {
     const res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: "admin@preeminent.local",
-        password: "Admin@12345",
+        email: "Admin",
+        password: "Admin1q#",
         portal: "ADMIN",
       }),
     });
@@ -90,19 +90,16 @@ describe("PREEMINENT Backend API", () => {
     expect(json.user.role).toBe("STUDENT");
   });
 
-  it("supports one-click dev admin login", async () => {
-    const res = await fetch(`${baseUrl}/api/auth/dev-admin`, { method: "POST" });
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.user).toBeDefined();
-    expect(json.user.role).toBe("ADMIN");
-  });
-
-  it("supports one-click dev student login", async () => {
-    const res = await fetch(`${baseUrl}/api/auth/dev-student`, { method: "POST" });
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.user).toBeDefined();
-    expect(json.user.role).toBe("STUDENT");
+  it("rejects login with incorrect password", async () => {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "Admin",
+        password: "WrongPassword!",
+        portal: "ADMIN",
+      }),
+    });
+    expect(res.status).toBe(401);
   });
 });

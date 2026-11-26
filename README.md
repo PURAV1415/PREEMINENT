@@ -40,9 +40,8 @@ npm run dev
 ## Default Testing Accounts
 
 - **Administrator** (`/admin`):
-  - Email: `admin@preeminent.local`
-  - Password: `Admin@12345`
-  - *(Or simply click the "⚡ One-Click Sign In as Admin" button in the app)*
+  - Username: `Admin`
+  - Password: `Admin1q#`
 - **Demo Student** (`/dashboard`):
   - Email: `student@preeminent.local`
   - Password: `Student@12345`

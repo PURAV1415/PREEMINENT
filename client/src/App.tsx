@@ -1,14 +1,14 @@
-import { ArrowRight, BarChart3, BookOpen, CheckCircle2, GraduationCap, Home as HomeIcon, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
+import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, FlaskConical, GraduationCap, Home as HomeIcon, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 
 const exams = ["JEE Main", "JEE Advanced", "MHT-CET", "NEET UG"];
 const tracks = [
-  { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen },
-  { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles },
-  { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3 },
-  { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck },
+  { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/subjects?class=CLASS_11&exam=JEE" },
+  { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/subjects?class=CLASS_11&exam=MHT_CET" },
+  { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3, path: "/subjects?class=CLASS_12&exam=JEE" },
+  { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck, path: "/subjects?class=CLASS_12&exam=MHT_CET" },
 ];
 
 export function BrandLogo() {
@@ -65,8 +65,8 @@ export function ChooseYourClass() {
       </div>
 
       <div className="class-cards-container">
-        {/* Class 11th Card */}
-        <Link to="/series?class=CLASS_11" className="class-glow-card">
+        {/* Card 1: 11th JEE */}
+        <Link to="/subjects?class=CLASS_11&exam=JEE" className="class-glow-card" aria-label="Class 11th JEE">
           <div className="card-burst-accents left-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -82,14 +82,60 @@ export function ChooseYourClass() {
               <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </div>
-          <div className="class-pill-badge">Class 11th</div>
+          <div className="class-pill-badge">11th JEE</div>
           <div className="class-card-icon">
-            <BookOpen size={48} strokeWidth={2.2} />
+            <BookOpen size={46} strokeWidth={2.2} />
           </div>
         </Link>
 
-        {/* Class 12th Card */}
-        <Link to="/series?class=CLASS_12" className="class-glow-card">
+        {/* Card 2: 11th MHT-CET */}
+        <Link to="/subjects?class=CLASS_11&exam=MHT_CET" className="class-glow-card" aria-label="Class 11th MHT-CET">
+          <div className="card-burst-accents right-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">11</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">11th MHT-CET</div>
+          <div className="class-card-icon">
+            <Sparkles size={46} strokeWidth={2.2} />
+          </div>
+        </Link>
+
+        {/* Card 3: 12th JEE */}
+        <Link to="/subjects?class=CLASS_12&exam=JEE" className="class-glow-card" aria-label="Class 12th JEE">
+          <div className="card-burst-accents left-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">12</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">12th JEE</div>
+          <div className="class-card-icon">
+            <GraduationCap size={46} strokeWidth={2.2} />
+          </div>
+        </Link>
+
+        {/* Card 4: 12th MHT-CET */}
+        <Link to="/subjects?class=CLASS_12&exam=MHT_CET" className="class-glow-card" aria-label="Class 12th MHT-CET">
           <div className="card-burst-accents right-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -105,9 +151,9 @@ export function ChooseYourClass() {
               <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </div>
-          <div className="class-pill-badge">Class 12th</div>
+          <div className="class-pill-badge">12th MHT-CET</div>
           <div className="class-card-icon">
-            <GraduationCap size={48} strokeWidth={2.2} />
+            <ShieldCheck size={46} strokeWidth={2.2} />
           </div>
         </Link>
       </div>
@@ -154,6 +200,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
+      <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
       <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
       <Route path="/test/:id" element={<TestPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
@@ -181,7 +228,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         <nav className={menuOpen ? "main-nav open" : "main-nav"}>
           <a href="#series">Test Series</a>
           <a href="#approach">Our approach</a>
-          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>⚡ Admin</Link>
+          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           <Link className="nav-login" to="/login">Log in</Link>
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
@@ -217,7 +264,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
 
         <section className="section" id="series">
           <div className="section-heading"><div><div className="eyebrow">Find your path</div><h2>Start where you are.<br /><em>Go where you want.</em></h2></div><p>Choose your class and examination to discover a focused preparation path that grows with you.</p></div>
-          <div className="track-grid">{tracks.map(({ title, description, icon: Icon }) => <Link className="track-card" to="/series" key={title}><span className="track-icon"><Icon size={20} /></span><h3>{title}</h3><p>{description}</p><span className="card-arrow"><ArrowRight size={17} /></span></Link>)}</div>
+          <div className="track-grid">{tracks.map(({ title, description, icon: Icon, path }) => <Link className="track-card" to={path} key={title}><span className="track-icon"><Icon size={20} /></span><h3>{title}</h3><p>{description}</p><span className="card-arrow"><ArrowRight size={17} /></span></Link>)}</div>
         </section>
 
         <section className="approach section" id="approach">
@@ -231,6 +278,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
         <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
         <span>Built for the next attempt.</span>
+        <div className="founder-attribution">founder:-riddhimanerpagare</div>
       </footer>
     </div>
   );
@@ -258,7 +306,7 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
           <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
-          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>⚡ Admin</Link>
+          <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           {currentUser ? (
             <>
               <Link to="/dashboard">Dashboard</Link>
@@ -285,16 +333,111 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
         <div className="page-heading"><div className="eyebrow">PREEMINENT</div><h1>{title}</h1></div>
         {children}
       </main>
+      <footer>
+        <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
+        <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
+        <span>Built for the next attempt.</span>
+        <div className="founder-attribution">founder:-riddhimanerpagare</div>
+      </footer>
+    </div>
+  );
+}
+
+function SubjectSelectionPage() {
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const classParam = searchParams.get("class") || "CLASS_11";
+  const examParam = searchParams.get("exam") || "JEE";
+
+  const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
+  const displayExam = examParam.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE";
+
+  const subjects = [
+    {
+      name: "Physics",
+      tagline: "Concepts, numericals & problem sets",
+      icon: Atom,
+      path: `/series?class=${classParam}&exam=${examParam}&subject=Physics`,
+    },
+    {
+      name: "Chemistry",
+      tagline: "Organic, Inorganic & Physical sets",
+      icon: FlaskConical,
+      path: `/series?class=${classParam}&exam=${examParam}&subject=Chemistry`,
+    },
+    {
+      name: "Mathematics",
+      tagline: "Problem solving & speed practice",
+      icon: Calculator,
+      path: `/series?class=${classParam}&exam=${examParam}&subject=Mathematics`,
+    },
+    {
+      name: "Mock Test",
+      tagline: "Full-length timed exam simulation",
+      icon: Award,
+      path: `/series?class=${classParam}&exam=${examParam}&type=mock`,
+    },
+  ];
+
+  return (
+    <div className="subject-selection-container">
+      <div className="subject-selection-context">
+        <span className="series-tag" style={{ fontSize: "14px", padding: "6px 18px" }}>
+          Target: {displayClass} {displayExam}
+        </span>
+        <Link to="/" className="text-link" style={{ fontSize: "13px", color: "#c084fc", textDecoration: "underline" }}>
+          ← Change Class / Exam
+        </Link>
+      </div>
+
+      <div className="subject-cards-grid">
+        {subjects.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              to={item.path}
+              key={item.name}
+              className="class-glow-card subject-glow-card"
+              aria-label={`${item.name} for ${displayClass} ${displayExam}`}
+            >
+              <div className="card-burst-accents left-burst" aria-hidden="true">
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+              </div>
+              <div className="card-inner-glow" />
+              <div className="subject-card-icon-wrap">
+                <Icon size={48} strokeWidth={2.2} />
+              </div>
+              <h2 className="subject-card-title">{item.name}</h2>
+              <div className="subject-pill-badge">{displayClass} {displayExam}</div>
+              <p className="subject-card-tagline">{item.tagline}</p>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function SeriesPage() {
-  const [tests, setTests] = useState<Array<{ id: string; name: string; exam: string; academicClass: string; durationMinutes: number; _count: { questions: number } }>>([]);
+  const [tests, setTests] = useState<Array<{
+    id: string;
+    name: string;
+    exam: string;
+    academicClass: string;
+    type?: string;
+    durationMinutes: number;
+    subject?: { id: string; name: string } | null;
+    _count: { questions: number };
+  }>>([]);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classFilter = searchParams.get("class");
+  const examFilter = searchParams.get("exam");
+  const subjectFilter = searchParams.get("subject");
+  const typeFilter = searchParams.get("type");
 
   useEffect(() => {
     fetch(`${apiUrl}/tests`, { credentials: "include" })
@@ -304,21 +447,103 @@ function SeriesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const displayTests = classFilter
-    ? tests.filter((t) => t.academicClass === classFilter || t.academicClass.toLowerCase().includes(classFilter.toLowerCase().replace("class_", "")))
-    : tests;
+  const displayTests = tests.filter((t) => {
+    if (classFilter) {
+      const c = classFilter.toLowerCase().replace("class_", "");
+      const tc = (t.academicClass || "").toLowerCase().replace("class_", "");
+      if (t.academicClass !== classFilter && !tc.includes(c)) return false;
+    }
+    if (examFilter) {
+      const ef = examFilter.toLowerCase().replace(/[-_]/g, "");
+      const te = (t.exam || "").toLowerCase().replace(/[-_]/g, "");
+      const matchExam = te.includes(ef) || ef.includes(te) ||
+        (ef.includes("jee") && te.includes("jee"));
+      if (!matchExam) return false;
+    }
+    if (subjectFilter) {
+      const sf = subjectFilter.toLowerCase();
+      const matchSub =
+        (t.subject?.name && t.subject.name.toLowerCase().includes(sf)) ||
+        t.name.toLowerCase().includes(sf);
+      if (!matchSub) return false;
+    }
+    if (typeFilter) {
+      const tf = typeFilter.toLowerCase();
+      if (tf === "mock") {
+        const isMock =
+          t.type?.toUpperCase() === "MOCK" ||
+          t.type?.toUpperCase() === "FULL_LENGTH" ||
+          t.type?.toUpperCase() === "PRACTICE" ||
+          t.name.toLowerCase().includes("mock") ||
+          !t.subject;
+        if (!isMock) return false;
+      } else {
+        if (!t.type?.toLowerCase().includes(tf)) return false;
+      }
+    }
+    return true;
+  });
+
+  const hasFilter = Boolean(classFilter || examFilter || subjectFilter || typeFilter);
+  const displayClassLabel = classFilter ? (classFilter === "CLASS_12" ? "12th" : "11th") : "";
+  const displayExamLabel = examFilter ? (examFilter.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE") : "";
 
   return (
     <section className="content-card">
-      {classFilter && (
-        <div style={{ marginBottom: "18px", display: "flex", alignItems: "center", gap: "10px" }}>
-          <span className="series-tag">Filter: {classFilter.replace("_", " ")}</span>
-          <Link to="/series" style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline" }}>Clear filter</Link>
+      {hasFilter && (
+        <div style={{ marginBottom: "22px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
+          {classFilter && <span className="series-tag">Class {displayClassLabel}</span>}
+          {examFilter && <span className="series-tag">{displayExamLabel}</span>}
+          {subjectFilter && <span className="series-tag">{subjectFilter}</span>}
+          {typeFilter === "mock" && <span className="series-tag">Mock Test</span>}
+          {classFilter && examFilter && (
+            <Link
+              to={`/subjects?class=${classFilter}&exam=${examFilter}`}
+              style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}
+            >
+              ← Back to Subjects
+            </Link>
+          )}
+          <Link to="/series" style={{ color: "#d8b4fe", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}>
+            Clear all filters
+          </Link>
         </div>
       )}
-      {loading ? <p className="muted">Loading test series...</p> : displayTests.length === 0 ? (
-        <div className="empty-state"><BookOpen size={30} /><h2>No tests published yet</h2><p>Published test series will appear here once they are added by an administrator.</p></div>
-      ) : <div className="series-grid">{displayTests.map((test) => <article className="series-card" key={test.id}><span className="series-tag">{test.exam.replaceAll("_", " ")}</span><h2>{test.name}</h2><p>{test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}</p><Link className="button button-small" to={`/test/${test.id}`}>View test <ArrowRight size={16} /></Link></article>)}</div>}
+      {loading ? (
+        <p className="muted">Loading test series...</p>
+      ) : displayTests.length === 0 ? (
+        <div className="empty-state">
+          <BookOpen size={30} />
+          <h2>No tests published yet</h2>
+          <p>
+            {subjectFilter || typeFilter
+              ? `No published ${subjectFilter || "mock"} tests found for Class ${displayClassLabel || "selected"} (${displayExamLabel || "exam"}).`
+              : "Published test series will appear here once they are added by an administrator."}
+          </p>
+          {classFilter && examFilter && (
+            <div style={{ marginTop: "16px" }}>
+              <Link className="button button-small" to={`/subjects?class=${classFilter}&exam=${examFilter}`}>
+                ← Choose another subject
+              </Link>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="series-grid">
+          {displayTests.map((test) => (
+            <article className="series-card" key={test.id}>
+              <span className="series-tag">{test.exam.replaceAll("_", " ")}</span>
+              <h2>{test.name}</h2>
+              <p>
+                {test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}
+              </p>
+              <Link className="button button-small" to={`/test/${test.id}`}>
+                View test <ArrowRight size={16} />
+              </Link>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -706,6 +931,7 @@ function TestPage() {
           {error && <div className="form-error" role="alert" style={{ marginTop: "14px" }}>{error}</div>}
         </section>
       </main>
+      <div className="founder-attribution">founder:-riddhimanerpagare</div>
     </div>
   );
 }
@@ -771,6 +997,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
         </form>
         <p className="auth-switch">{mode === "login" ? "New to PREEMINENT?" : "Already have an account?"} <Link to={mode === "login" ? "/register" : "/login"}>{mode === "login" ? "Create account" : "Sign in"}</Link></p>
       </main>
+      <div className="founder-attribution">founder:-riddhimanerpagare</div>
     </div>
   );
 }
@@ -1081,14 +1308,14 @@ function AdminPage() {
 
           <form onSubmit={handleAdminSignIn} style={{ display: "flex", flexDirection: "column", gap: "16px", textAlign: "left" }}>
             <label style={{ display: "flex", flexDirection: "column", gap: "7px", fontSize: "12px", fontWeight: 600, color: "#d8b4fe" }}>
-              Username or Email
+              Username
               <input
                 type="text"
                 required
                 autoComplete="username"
                 value={adminIdentifier}
                 onChange={(e) => setAdminIdentifier(e.target.value)}
-                placeholder="Username or email (e.g. admin)"
+                placeholder="Admin"
                 style={{
                   height: "44px",
                   border: "1.5px solid rgba(168, 85, 247, 0.35)",

@@ -8,16 +8,17 @@ async function seed() {
   console.log("Seeding database...");
 
   // 1. Create or update Default Admin
-  const adminPasswordHash = await bcrypt.hash("Admin@12345", 12);
+  const adminPasswordHash = await bcrypt.hash("Admin1q#", 12);
   const admin = await prisma.user.upsert({
     where: { email: "admin@preeminent.local" },
     update: {
+      name: "Admin",
       passwordHash: adminPasswordHash,
       role: "ADMIN",
       accountStatus: "ACTIVE",
     },
     create: {
-      name: "Administrator",
+      name: "Admin",
       email: "admin@preeminent.local",
       passwordHash: adminPasswordHash,
       role: "ADMIN",

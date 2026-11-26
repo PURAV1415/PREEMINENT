@@ -172,20 +172,24 @@ app.post("/api/auth/login", async (request, response, next) => {
   try {
     const input = loginSchema.parse(request.body);
     const identifier = input.email.toLowerCase();
-    const user = await prisma.user.findFirst({
+
+    let user = await prisma.user.findFirst({
       where: {
         OR: [
           { email: identifier },
           { email: `${identifier}@preeminent.local` },
           { name: identifier },
+          { name: input.email },
         ],
       },
       include: { profile: true },
     });
+
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
-      response.status(401).json({ error: "Invalid username/email or password." });
+      response.status(401).json({ error: "Invalid username or password." });
       return;
     }
+
     if (user.accountStatus !== "ACTIVE") {
       response.status(403).json({ error: "This account is suspended." });
       return;
@@ -198,59 +202,9 @@ app.post("/api/auth/login", async (request, response, next) => {
     response.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, profile: user.profile } });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      response.status(400).json({ error: "Please enter a valid username/email and password." });
+      response.status(400).json({ error: "Please enter a valid username and password." });
       return;
     }
-    next(error);
-  }
-});
-
-app.post("/api/auth/dev-admin", async (_request, response, next) => {
-  try {
-    const adminPasswordHash = await bcrypt.hash("Admin@12345", 10);
-    const admin = await prisma.user.upsert({
-      where: { email: "admin@preeminent.local" },
-      update: { role: "ADMIN", accountStatus: "ACTIVE" },
-      create: {
-        name: "Administrator",
-        email: "admin@preeminent.local",
-        passwordHash: adminPasswordHash,
-        role: "ADMIN",
-        accountStatus: "ACTIVE",
-      },
-      include: { profile: true },
-    });
-    setSession(response, admin);
-    response.json({ user: { id: admin.id, name: admin.name, email: admin.email, role: admin.role, profile: admin.profile } });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/auth/dev-student", async (_request, response, next) => {
-  try {
-    const studentPasswordHash = await bcrypt.hash("Student@12345", 10);
-    const student = await prisma.user.upsert({
-      where: { email: "student@preeminent.local" },
-      update: { role: "STUDENT", accountStatus: "ACTIVE" },
-      create: {
-        name: "Demo Student",
-        email: "student@preeminent.local",
-        passwordHash: studentPasswordHash,
-        role: "STUDENT",
-        accountStatus: "ACTIVE",
-        profile: {
-          create: {
-            academicClass: "CLASS_11",
-            preferredExam: "JEE_MAIN",
-          },
-        },
-      },
-      include: { profile: true },
-    });
-    setSession(response, student);
-    response.json({ user: { id: student.id, name: student.name, email: student.email, role: student.role, profile: student.profile } });
-  } catch (error) {
     next(error);
   }
 });
