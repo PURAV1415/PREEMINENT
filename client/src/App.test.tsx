@@ -29,34 +29,44 @@ describe("PREEMINENT client", () => {
     expect(founderAttribution).toBe(founderAttribution.toLowerCase());
   });
 
-  it("verifies the 4 class-exam card route mappings", () => {
+  it("verifies the 4 class-exam card route mappings to difficulty selection", () => {
     const expectedCards = [
-      { classParam: "CLASS_11", examParam: "JEE", expectedPath: "/subjects?class=CLASS_11&exam=JEE" },
-      { classParam: "CLASS_11", examParam: "MHT_CET", expectedPath: "/subjects?class=CLASS_11&exam=MHT_CET" },
-      { classParam: "CLASS_12", examParam: "JEE", expectedPath: "/subjects?class=CLASS_12&exam=JEE" },
-      { classParam: "CLASS_12", examParam: "MHT_CET", expectedPath: "/subjects?class=CLASS_12&exam=MHT_CET" },
+      { classParam: "CLASS_11", examParam: "JEE", expectedPath: "/difficulty?class=CLASS_11&exam=JEE" },
+      { classParam: "CLASS_11", examParam: "MHT_CET", expectedPath: "/difficulty?class=CLASS_11&exam=MHT_CET" },
+      { classParam: "CLASS_12", examParam: "JEE", expectedPath: "/difficulty?class=CLASS_12&exam=JEE" },
+      { classParam: "CLASS_12", examParam: "MHT_CET", expectedPath: "/difficulty?class=CLASS_12&exam=MHT_CET" },
     ];
 
     expectedCards.forEach(({ classParam, examParam, expectedPath }) => {
-      const generated = `/subjects?class=${classParam}&exam=${examParam}`;
+      const generated = `/difficulty?class=${classParam}&exam=${examParam}`;
       expect(generated).toBe(expectedPath);
     });
   });
 
-  it("verifies the 4 subject selection card routes", () => {
+  it("verifies difficulty selection and subject selection routes", () => {
     const classParam = "CLASS_12";
     const examParam = "MHT_CET";
+    const difficultyParam = "MODERATE";
+
+    const difficulties = ["BASIC", "MODERATE", "HARD"].map(
+      (level) => `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level}`,
+    );
+    expect(difficulties).toEqual([
+      "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=BASIC",
+      "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE",
+      "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=HARD",
+    ]);
 
     const subjects = [
-      { name: "Physics", path: `/series?class=${classParam}&exam=${examParam}&subject=Physics` },
-      { name: "Chemistry", path: `/series?class=${classParam}&exam=${examParam}&subject=Chemistry` },
-      { name: "Mathematics", path: `/series?class=${classParam}&exam=${examParam}&subject=Mathematics` },
-      { name: "Mock Test", path: `/series?class=${classParam}&exam=${examParam}&type=mock` },
+      { name: "Physics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Physics` },
+      { name: "Chemistry", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Chemistry` },
+      { name: "Mathematics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Mathematics` },
+      { name: "Mock Test", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&type=mock` },
     ];
 
     expect(subjects).toHaveLength(4);
     expect(subjects.map((s) => s.name)).toEqual(["Physics", "Chemistry", "Mathematics", "Mock Test"]);
-    expect(subjects[0].path).toBe("/series?class=CLASS_12&exam=MHT_CET&subject=Physics");
-    expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&type=mock");
+    expect(subjects[0].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&subject=Physics");
+    expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&type=mock");
   });
 });

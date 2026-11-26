@@ -2,7 +2,7 @@
 
 Read this file at the start of a new AI chat, then inspect the relevant source files before making changes. This is a handoff summary, not a substitute for checking the current code and deployment settings.
 
-Last checked: 2026-11-24
+Last checked: 2026-11-26
 
 ## Project summary
 
@@ -64,14 +64,17 @@ The sample values in `.env.example` are for local development only. Never copy t
 Frontend routes are defined in `client/src/App.tsx`:
 
 - `/`: landing page
+- `/difficulty`: difficulty selection (`Basic`, `Moderate`, `Hard`) after choosing class/exam
+- `/subjects`: subject/mock selection (`Physics`, `Chemistry`, `Mathematics`, `Mock Test`)
 - `/series`: test series
 - `/test/:id`: take a test
 - `/login`, `/register`: student authentication
 - `/dashboard`: student dashboard
+- `/qp-setter` (`/teacher` alias): QP setter (Teacher) portal for adding, editing, and deleting tests and questions without full admin controls
 - `/admin`: administrator portal
 - `/pricing`, `/about`, `/contact`: supporting pages
 
-The admin portal has test, question, and user management areas. Admin API routes are protected by a role check.
+The admin portal has test, question, and user management areas. Admin API routes are protected by a role check (`ADMIN`), while QP Setter routes (`/api/qp/*`) allow `TEACHER` or `ADMIN` roles.
 
 ## API route groups
 
@@ -82,7 +85,8 @@ Routes are implemented in `server/src/index.ts`:
 - Student: `GET /api/user/dashboard`
 - Public tests: `GET /api/tests`, `GET /api/tests/:id`
 - Test attempts: start, save answers, and submit under `/api/tests/...`
-- Admin: overview, test CRUD and question generation, question CRUD, and user listing/update under `/api/admin/...`
+- QP Setter (Teacher/Admin): test & question CRUD and auto-linking under `/api/qp/...`
+- Admin: overview, test/question CRUD, and user listing/update under `/api/admin/...`
 
 Login failures with HTTP 401/403 are authentication or authorization outcomes, not server-startup failures. HTTP 500 or non-JSON responses require checking the latest Vercel Function Logs and the failing API route.
 
@@ -117,7 +121,7 @@ npm test
 
 `npm run setup` generates Prisma Client, pushes the schema to the configured database, and runs the seed script. Do not run setup, seed, schema push, or migrations against production without explicit authorization and a backup/understood impact.
 
-`server/src/seed.ts` upserts demo administrator and student users with fixed demo credentials and sample exam content. Treat these credentials as public/demo-only; do not use them in production without changing them.
+`server/src/seed.ts` upserts demo administrator, teacher (QP setter), and student users with fixed demo credentials and sample exam content. Treat these credentials as public/demo-only; do not use them in production without changing them.
 
 ## Deployment notes and cautions
 
@@ -134,6 +138,8 @@ npm test
 - `vercel.json`: Vercel build output and rewrites
 - `api/index.ts`: Vercel API function entry
 - `client/src/App.tsx`: frontend routes, API calls, and main UI flows
+- `client/src/components/ContentManager.tsx`: shared test & question management UI (create, inline edit, auto-link, delete)
+- `client/src/pages/QpSetterPage.tsx`: lazy-loaded QP setter (Teacher) portal at `/qp-setter`
 - `client/src/api.ts`: JSON response parsing
 - `client/vite.config.ts`: local API proxy
 - `server/src/index.ts`: environment validation, middleware, auth, and API routes

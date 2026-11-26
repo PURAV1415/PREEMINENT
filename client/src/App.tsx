@@ -1,14 +1,17 @@
-import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, FlaskConical, GraduationCap, Home as HomeIcon, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, Flame, FlaskConical, Gauge, GraduationCap, Home as HomeIcon, Layers, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
+import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
+import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
+
+const QpSetterPage = lazy(() => import("./pages/QpSetterPage"));
 
 const exams = ["JEE Main", "JEE Advanced", "MHT-CET", "NEET UG"];
 const tracks = [
-  { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/subjects?class=CLASS_11&exam=JEE" },
-  { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/subjects?class=CLASS_11&exam=MHT_CET" },
-  { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3, path: "/subjects?class=CLASS_12&exam=JEE" },
-  { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck, path: "/subjects?class=CLASS_12&exam=MHT_CET" },
+  { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/difficulty?class=CLASS_11&exam=JEE" },
+  { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/difficulty?class=CLASS_11&exam=MHT_CET" },
+  { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3, path: "/difficulty?class=CLASS_12&exam=JEE" },
+  { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck, path: "/difficulty?class=CLASS_12&exam=MHT_CET" },
 ];
 
 export function BrandLogo() {
@@ -66,7 +69,7 @@ export function ChooseYourClass() {
 
       <div className="class-cards-container">
         {/* Card 1: 11th JEE */}
-        <Link to="/subjects?class=CLASS_11&exam=JEE" className="class-glow-card" aria-label="Class 11th JEE">
+        <Link to="/difficulty?class=CLASS_11&exam=JEE" className="class-glow-card" aria-label="Class 11th JEE">
           <div className="card-burst-accents left-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -89,7 +92,7 @@ export function ChooseYourClass() {
         </Link>
 
         {/* Card 2: 11th MHT-CET */}
-        <Link to="/subjects?class=CLASS_11&exam=MHT_CET" className="class-glow-card" aria-label="Class 11th MHT-CET">
+        <Link to="/difficulty?class=CLASS_11&exam=MHT_CET" className="class-glow-card" aria-label="Class 11th MHT-CET">
           <div className="card-burst-accents right-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -112,7 +115,7 @@ export function ChooseYourClass() {
         </Link>
 
         {/* Card 3: 12th JEE */}
-        <Link to="/subjects?class=CLASS_12&exam=JEE" className="class-glow-card" aria-label="Class 12th JEE">
+        <Link to="/difficulty?class=CLASS_12&exam=JEE" className="class-glow-card" aria-label="Class 12th JEE">
           <div className="card-burst-accents left-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -135,7 +138,7 @@ export function ChooseYourClass() {
         </Link>
 
         {/* Card 4: 12th MHT-CET */}
-        <Link to="/subjects?class=CLASS_12&exam=MHT_CET" className="class-glow-card" aria-label="Class 12th MHT-CET">
+        <Link to="/difficulty?class=CLASS_12&exam=MHT_CET" className="class-glow-card" aria-label="Class 12th MHT-CET">
           <div className="card-burst-accents right-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -200,6 +203,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
+      <Route path="/difficulty" element={<PageShell title="Difficulty Level"><DifficultySelectionPage /></PageShell>} />
       <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
       <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
       <Route path="/test/:id" element={<TestPage />} />
@@ -207,6 +211,15 @@ export function App() {
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/admin" element={<AdminPage />} />
+      <Route
+        path="/qp-setter"
+        element={
+          <Suspense fallback={<PageShell title="QP Setter"><p className="muted">Loading...</p></PageShell>}>
+            <QpSetterPage />
+          </Suspense>
+        }
+      />
+      <Route path="/teacher" element={<Navigate to="/qp-setter" replace />} />
       <Route path="/pricing" element={<PageShell title="Pricing"><PricingPage /></PageShell>} />
       <Route path="/about" element={<PageShell title="About"><SimplePage title="About PREEMINENT" text="Structured practice and honest performance insights for competitive exam preparation." /></PageShell>} />
       <Route path="/contact" element={<PageShell title="Contact"><SimplePage title="Contact" text="Configure a support address and contact workflow before production launch." /></PageShell>} />
@@ -343,7 +356,28 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-function SubjectSelectionPage() {
+const DIFFICULTY_LEVELS = [
+  {
+    key: "BASIC",
+    name: "Basic",
+    tagline: "Core concepts & foundational accuracy",
+    icon: Layers,
+  },
+  {
+    key: "MODERATE",
+    name: "Moderate",
+    tagline: "Standard exam-level practice & speed",
+    icon: Gauge,
+  },
+  {
+    key: "HARD",
+    name: "Hard",
+    tagline: "Challenging & rank-booster problems",
+    icon: Flame,
+  },
+];
+
+function DifficultySelectionPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classParam = searchParams.get("class") || "CLASS_11";
@@ -351,33 +385,6 @@ function SubjectSelectionPage() {
 
   const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
   const displayExam = examParam.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE";
-
-  const subjects = [
-    {
-      name: "Physics",
-      tagline: "Concepts, numericals & problem sets",
-      icon: Atom,
-      path: `/series?class=${classParam}&exam=${examParam}&subject=Physics`,
-    },
-    {
-      name: "Chemistry",
-      tagline: "Organic, Inorganic & Physical sets",
-      icon: FlaskConical,
-      path: `/series?class=${classParam}&exam=${examParam}&subject=Chemistry`,
-    },
-    {
-      name: "Mathematics",
-      tagline: "Problem solving & speed practice",
-      icon: Calculator,
-      path: `/series?class=${classParam}&exam=${examParam}&subject=Mathematics`,
-    },
-    {
-      name: "Mock Test",
-      tagline: "Full-length timed exam simulation",
-      icon: Award,
-      path: `/series?class=${classParam}&exam=${examParam}&type=mock`,
-    },
-  ];
 
   return (
     <div className="subject-selection-container">
@@ -387,6 +394,92 @@ function SubjectSelectionPage() {
         </span>
         <Link to="/" className="text-link" style={{ fontSize: "13px", color: "#c084fc", textDecoration: "underline" }}>
           ← Change Class / Exam
+        </Link>
+      </div>
+
+      <div className="subject-cards-grid">
+        {DIFFICULTY_LEVELS.map((level) => {
+          const Icon = level.icon;
+          return (
+            <Link
+              to={`/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`}
+              key={level.key}
+              className="class-glow-card subject-glow-card"
+              aria-label={`${level.name} difficulty for ${displayClass} ${displayExam}`}
+            >
+              <div className="card-burst-accents left-burst" aria-hidden="true">
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+              </div>
+              <div className="card-inner-glow" />
+              <div className="subject-card-icon-wrap">
+                <Icon size={48} strokeWidth={2.2} />
+              </div>
+              <h2 className="subject-card-title">{level.name}</h2>
+              <div className="subject-pill-badge">{displayClass} {displayExam}</div>
+              <p className="subject-card-tagline">{level.tagline}</p>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SubjectSelectionPage() {
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const classParam = searchParams.get("class") || "CLASS_11";
+  const examParam = searchParams.get("exam") || "JEE";
+  const difficultyParam = searchParams.get("difficulty") || "";
+
+  const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
+  const displayExam = examParam.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE";
+  const displayDifficulty = difficultyParam
+    ? difficultyParam.charAt(0).toUpperCase() + difficultyParam.slice(1).toLowerCase()
+    : "";
+  const diffQuery = difficultyParam ? `&difficulty=${difficultyParam}` : "";
+
+  const subjects = [
+    {
+      name: "Physics",
+      tagline: "Concepts, numericals & problem sets",
+      icon: Atom,
+      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Physics`,
+    },
+    {
+      name: "Chemistry",
+      tagline: "Organic, Inorganic & Physical sets",
+      icon: FlaskConical,
+      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Chemistry`,
+    },
+    {
+      name: "Mathematics",
+      tagline: "Problem solving & speed practice",
+      icon: Calculator,
+      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Mathematics`,
+    },
+    {
+      name: "Mock Test",
+      tagline: "Full-length timed exam simulation",
+      icon: Award,
+      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&type=mock`,
+    },
+  ];
+
+  return (
+    <div className="subject-selection-container">
+      <div className="subject-selection-context">
+        <span className="series-tag" style={{ fontSize: "14px", padding: "6px 18px" }}>
+          Target: {displayClass} {displayExam}{displayDifficulty ? ` · ${displayDifficulty}` : ""}
+        </span>
+        <Link
+          to={`/difficulty?class=${classParam}&exam=${examParam}`}
+          className="text-link"
+          style={{ fontSize: "13px", color: "#c084fc", textDecoration: "underline" }}
+        >
+          ← Change Difficulty
         </Link>
       </div>
 
@@ -426,6 +519,7 @@ function SeriesPage() {
     name: string;
     exam: string;
     academicClass: string;
+    difficulty?: string;
     type?: string;
     durationMinutes: number;
     subject?: { id: string; name: string } | null;
@@ -436,6 +530,7 @@ function SeriesPage() {
   const searchParams = new URLSearchParams(location.search);
   const classFilter = searchParams.get("class");
   const examFilter = searchParams.get("exam");
+  const difficultyFilter = searchParams.get("difficulty");
   const subjectFilter = searchParams.get("subject");
   const typeFilter = searchParams.get("type");
 
@@ -459,6 +554,10 @@ function SeriesPage() {
       const matchExam = te.includes(ef) || ef.includes(te) ||
         (ef.includes("jee") && te.includes("jee"));
       if (!matchExam) return false;
+    }
+    if (difficultyFilter) {
+      const testDiff = (t.difficulty || "MODERATE").toUpperCase();
+      if (testDiff !== difficultyFilter.toUpperCase()) return false;
     }
     if (subjectFilter) {
       const sf = subjectFilter.toLowerCase();
@@ -484,9 +583,12 @@ function SeriesPage() {
     return true;
   });
 
-  const hasFilter = Boolean(classFilter || examFilter || subjectFilter || typeFilter);
+  const hasFilter = Boolean(classFilter || examFilter || difficultyFilter || subjectFilter || typeFilter);
   const displayClassLabel = classFilter ? (classFilter === "CLASS_12" ? "12th" : "11th") : "";
   const displayExamLabel = examFilter ? (examFilter.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE") : "";
+  const displayDifficultyLabel = difficultyFilter
+    ? difficultyFilter.charAt(0).toUpperCase() + difficultyFilter.slice(1).toLowerCase()
+    : "";
 
   return (
     <section className="content-card">
@@ -494,11 +596,12 @@ function SeriesPage() {
         <div style={{ marginBottom: "22px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
           {classFilter && <span className="series-tag">Class {displayClassLabel}</span>}
           {examFilter && <span className="series-tag">{displayExamLabel}</span>}
+          {difficultyFilter && <span className="series-tag">{displayDifficultyLabel}</span>}
           {subjectFilter && <span className="series-tag">{subjectFilter}</span>}
           {typeFilter === "mock" && <span className="series-tag">Mock Test</span>}
           {classFilter && examFilter && (
             <Link
-              to={`/subjects?class=${classFilter}&exam=${examFilter}`}
+              to={`/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`}
               style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}
             >
               ← Back to Subjects
@@ -516,13 +619,13 @@ function SeriesPage() {
           <BookOpen size={30} />
           <h2>No tests published yet</h2>
           <p>
-            {subjectFilter || typeFilter
-              ? `No published ${subjectFilter || "mock"} tests found for Class ${displayClassLabel || "selected"} (${displayExamLabel || "exam"}).`
+            {subjectFilter || typeFilter || difficultyFilter
+              ? `No published ${displayDifficultyLabel ? `${displayDifficultyLabel.toLowerCase()} ` : ""}${subjectFilter || "mock"} tests found for Class ${displayClassLabel || "selected"} (${displayExamLabel || "exam"}).`
               : "Published test series will appear here once they are added by an administrator."}
           </p>
           {classFilter && examFilter && (
             <div style={{ marginTop: "16px" }}>
-              <Link className="button button-small" to={`/subjects?class=${classFilter}&exam=${examFilter}`}>
+              <Link className="button button-small" to={`/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`}>
                 ← Choose another subject
               </Link>
             </div>
@@ -532,13 +635,15 @@ function SeriesPage() {
         <div className="series-grid">
           {displayTests.map((test) => (
             <article className="series-card" key={test.id}>
-              <span className="series-tag">{test.exam.replaceAll("_", " ")}</span>
+              <span className="series-tag">
+                {test.exam.replaceAll("_", " ")} · {(test.difficulty || "MODERATE").charAt(0) + (test.difficulty || "MODERATE").slice(1).toLowerCase()}
+              </span>
               <h2>{test.name}</h2>
               <p>
                 {test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}
               </p>
               <Link className="button button-small" to={`/test/${test.id}`}>
-                View test <ArrowRight size={16} />
+                Start test <ArrowRight size={16} />
               </Link>
             </article>
           ))}
@@ -1086,28 +1191,11 @@ function DashboardPage() {
           Sign out
         </button>
         {user.role === "ADMIN" && <Link className="button button-small" to="/admin">Admin Portal</Link>}
+        {user.role === "TEACHER" && <Link className="button button-small" to="/qp-setter">QP Setter Portal</Link>}
       </div>
     </PageShell>
   );
 }
-
-type AdminTest = {
-  id: string;
-  name: string;
-  exam: string;
-  academicClass: string;
-  status: string;
-  _count: { questions: number; attempts: number };
-};
-
-type AdminQuestion = {
-  id: string;
-  text: string;
-  exam: string;
-  status: string;
-  difficulty: string;
-  subject: { name: string };
-};
 
 type AdminUser = {
   id: string;
@@ -1122,8 +1210,8 @@ function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [section, setSection] = useState<"tests" | "questions" | "users">("tests");
   const [overview, setOverview] = useState<{ tests: number; questions: number; users: number; subjects: number } | null>(null);
-  const [tests, setTests] = useState<AdminTest[]>([]);
-  const [questions, setQuestions] = useState<AdminQuestion[]>([]);
+  const [tests, setTests] = useState<ManagedTest[]>([]);
+  const [questions, setQuestions] = useState<ManagedQuestion[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [message, setMessage] = useState("");
   const [adminIdentifier, setAdminIdentifier] = useState("");
@@ -1162,6 +1250,26 @@ function AdminPage() {
     }
   }
 
+  async function refreshOverview() {
+    const overviewResponse = await fetch(`${apiUrl}/admin/overview`, { credentials: "include" });
+    if (overviewResponse.ok) {
+      const data = await readJson<{ counts: { tests: number; questions: number; users: number; subjects: number } }>(overviewResponse);
+      setOverview(data.counts);
+    }
+  }
+
+  async function refreshTests() {
+    const testsResponse = await fetch(`${apiUrl}/admin/tests`, { credentials: "include" });
+    if (testsResponse.ok) setTests((await readJson<{ tests: ManagedTest[] }>(testsResponse)).tests ?? []);
+    await refreshOverview();
+  }
+
+  async function refreshQuestions() {
+    const questionsResponse = await fetch(`${apiUrl}/admin/questions`, { credentials: "include" });
+    if (questionsResponse.ok) setQuestions((await readJson<{ questions: ManagedQuestion[] }>(questionsResponse)).questions ?? []);
+    await refreshOverview();
+  }
+
   async function load() {
     const [overviewResponse, testsResponse, questionsResponse, usersResponse] = await Promise.all([
       fetch(`${apiUrl}/admin/overview`, { credentials: "include" }),
@@ -1173,8 +1281,8 @@ function AdminPage() {
       const data = await readJson<{ counts: { tests: number; questions: number; users: number; subjects: number } }>(overviewResponse);
       setOverview(data.counts);
     }
-    if (testsResponse.ok) setTests((await readJson<{ tests: AdminTest[] }>(testsResponse)).tests ?? []);
-    if (questionsResponse.ok) setQuestions((await readJson<{ questions: AdminQuestion[] }>(questionsResponse)).questions ?? []);
+    if (testsResponse.ok) setTests((await readJson<{ tests: ManagedTest[] }>(testsResponse)).tests ?? []);
+    if (questionsResponse.ok) setQuestions((await readJson<{ questions: ManagedQuestion[] }>(questionsResponse)).questions ?? []);
     if (usersResponse.ok) setUsers((await readJson<{ users: AdminUser[] }>(usersResponse)).users ?? []);
   }
 
@@ -1188,93 +1296,6 @@ function AdminPage() {
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
-
-  async function createTest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const payload = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
-    const body = {
-      ...payload,
-      durationMinutes: Number(payload.durationMinutes),
-      maxAttempts: Number(payload.maxAttempts),
-      subscriptionRequired: payload.subscriptionRequired === "on",
-    };
-    const response = await fetch(`${apiUrl}/admin/tests`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await readJson<{ error?: string }>(response);
-    if (!response.ok) throw new Error(data.error ?? "Unable to create test.");
-    form.reset();
-    setMessage("Test created.");
-    await load();
-  }
-
-  async function updateTestStatus(id: string, status: string) {
-    const response = await fetch(`${apiUrl}/admin/tests/${id}`, {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const data = await readJson<{ error?: string }>(response);
-    if (!response.ok) throw new Error(data.error ?? "Unable to update test status.");
-    setMessage("Test status updated.");
-    await load();
-  }
-
-  async function deleteTest(id: string) {
-    if (!window.confirm("Delete this test?")) return;
-    await fetch(`${apiUrl}/admin/tests/${id}`, { method: "DELETE", credentials: "include" });
-    setMessage("Test deleted.");
-    await load();
-  }
-
-  async function linkMatchingQuestions(id: string) {
-    const response = await fetch(`${apiUrl}/admin/tests/${id}/questions/auto`, {
-      method: "POST",
-      credentials: "include",
-    });
-    const data = await readJson<{ linked?: number; error?: string }>(response);
-    if (!response.ok) throw new Error(data.error ?? "Unable to link questions.");
-    setMessage(`${data.linked ?? 0} matching questions linked.`);
-    await load();
-  }
-
-  async function createQuestion(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const payload = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
-    const options = ["A", "B", "C", "D"]
-      .map((label) => ({ label, text: payload[`option${label}`] }))
-      .filter((option) => option.text?.trim());
-    const body = {
-      ...payload,
-      marks: Number(payload.marks),
-      negativeMarks: Number(payload.negativeMarks),
-      options,
-    };
-    const response = await fetch(`${apiUrl}/admin/questions`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await readJson<{ error?: string }>(response);
-    if (!response.ok) throw new Error(data.error ?? "Unable to create question.");
-    form.reset();
-    setMessage("Question created.");
-    await load();
-  }
-
-  async function deleteQuestion(id: string) {
-    if (!window.confirm("Delete this question?")) return;
-    await fetch(`${apiUrl}/admin/questions/${id}`, { method: "DELETE", credentials: "include" });
-    setMessage("Question deleted.");
-    await load();
-  }
 
   async function updateUser(id: string, field: "role" | "accountStatus", value: string) {
     await fetch(`${apiUrl}/admin/users/${id}`, {
@@ -1380,80 +1401,16 @@ function AdminPage() {
         <button type="button" className={section === "users" ? "active" : ""} onClick={() => setSection("users")}>Users</button>
       </nav>
 
-      {section === "tests" && (
-        <section className="content-card">
-          <h2>Create test</h2>
-          <form className="admin-form" onSubmit={(event) => void createTest(event).catch((error) => setMessage(error instanceof Error ? error.message : "Unable to create test."))}>
-            <label>Name<input name="name" required minLength={2} /></label>
-            <label>Exam<select name="exam" required><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label>
-            <label>Class<select name="academicClass" required><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label>
-            <label>Type<select name="type"><option value="PRACTICE">Practice</option><option value="MOCK">Mock</option><option value="CHAPTER">Chapter</option></select></label>
-            <label>Status<select name="status"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ACTIVE">Active</option><option value="ARCHIVED">Archived</option></select></label>
-            <label>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="1440" required /></label>
-            <label>Max attempts<input name="maxAttempts" type="number" min="1" max="100" defaultValue="1" /></label>
-            <label>Description<textarea name="description" rows={3} /></label>
-            <label><input name="subscriptionRequired" type="checkbox" /> Subscription required</label>
-            <button className="button" type="submit">Create test</button>
-          </form>
-          <h2>Existing tests</h2>
-          <div className="admin-table">
-            {tests.map((test) => (
-              <article key={test.id}>
-                <div><strong>{test.name}</strong><span>{test.exam.replaceAll("_", " ")} · {test.academicClass.replace("_", " ")}</span></div>
-                <label>
-                  <select value={test.status} onChange={(e) => void updateTestStatus(test.id, e.target.value).catch((err) => setMessage(err instanceof Error ? err.message : "Unable to update status"))}>
-                    <option value="DRAFT">Draft</option>
-                    <option value="PUBLISHED">Published</option>
-                    <option value="ACTIVE">Active</option>
-                    <option value="ARCHIVED">Archived</option>
-                  </select>
-                </label>
-                <span>{test._count.questions} questions · {test._count.attempts} attempts</span>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button type="button" className="text-link" onClick={() => void linkMatchingQuestions(test.id).catch((error) => setMessage(error instanceof Error ? error.message : "Unable to link questions."))}>Auto-link</button>
-                  <button type="button" className="text-link" style={{ color: "#ba3d3d" }} onClick={() => void deleteTest(test.id)}>Delete</button>
-                </div>
-              </article>
-            ))}
-            {tests.length === 0 && <p className="muted">No tests yet.</p>}
-          </div>
-        </section>
-      )}
-
-      {section === "questions" && (
-        <section className="content-card">
-          <h2>Create question</h2>
-          <form className="admin-form" onSubmit={(event) => void createQuestion(event).catch((error) => setMessage(error instanceof Error ? error.message : "Unable to create question."))}>
-            <label>Question<textarea name="text" rows={4} required /></label>
-            <label>Subject<input name="subjectName" required /></label>
-            <label>Chapter<input name="chapterName" /></label>
-            <label>Exam<select name="exam" required><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label>
-            <label>Class<select name="academicClass" required><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label>
-            <label>Type<select name="type"><option value="MCQ">MCQ</option><option value="MSQ">MSQ</option><option value="NUMERIC">Numeric</option><option value="TEXT">Text</option></select></label>
-            <label>Difficulty<select name="difficulty"><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
-            <label>Status<select name="status"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
-            <label>Correct answer<input name="correctAnswer" placeholder="e.g. A, or B, or 11, or A,C" required /></label>
-            <label>Option A<input name="optionA" placeholder="Answer choice A" /></label>
-            <label>Option B<input name="optionB" placeholder="Answer choice B" /></label>
-            <label>Option C<input name="optionC" placeholder="Answer choice C" /></label>
-            <label>Option D<input name="optionD" placeholder="Answer choice D" /></label>
-            <label>Marks<input name="marks" type="number" min="0.25" step="0.25" defaultValue="4" required /></label>
-            <label>Negative marks<input name="negativeMarks" type="number" min="0" step="0.25" defaultValue="1" /></label>
-            <label>Explanation<textarea name="explanation" rows={3} /></label>
-            <button className="button" type="submit">Create question</button>
-          </form>
-          <h2>Existing questions</h2>
-          <div className="admin-table">
-            {questions.map((question) => (
-              <article key={question.id}>
-                <div><strong>{question.text}</strong><span>{question.subject.name} · {question.exam.replaceAll("_", " ")}</span></div>
-                <b>{question.status}</b><span>{question.difficulty}</span>
-                <button type="button" className="text-link" onClick={() => void deleteQuestion(question.id)}>Delete</button>
-              </article>
-            ))}
-            {questions.length === 0 && <p className="muted">No questions yet.</p>}
-          </div>
-        </section>
+      {(section === "tests" || section === "questions") && (
+        <ContentManager
+          apiBase="/admin"
+          section={section}
+          tests={tests}
+          questions={questions}
+          onRefreshTests={refreshTests}
+          onRefreshQuestions={refreshQuestions}
+          setMessage={setMessage}
+        />
       )}
 
       {section === "users" && (

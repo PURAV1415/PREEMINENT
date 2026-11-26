@@ -65,7 +65,7 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().trim().min(1),
   password: z.string().min(1).max(72),
-  portal: z.enum(["STUDENT", "ADMIN"]).default("STUDENT"),
+  portal: z.enum(["STUDENT", "ADMIN", "TEACHER"]).default("STUDENT"),
 });
 
 function setSession(response: express.Response, user: { id: string; role: string }) {
@@ -106,16 +106,31 @@ async function requireAdmin(request: express.Request, response: express.Response
   next();
 }
 
+async function requireQpSetter(request: express.Request, response: express.Response, next: express.NextFunction) {
+  const user = await authenticated(request);
+  if (!user) {
+    response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (user.role !== "TEACHER" && user.role !== "ADMIN") {
+    response.status(403).json({ error: "QP setter (Teacher) or Administrator access required." });
+    return;
+  }
+  next();
+}
+
 const testInputSchema = z.object({
   name: z.string().trim().min(2).max(200),
   description: z.string().trim().max(2000).optional().nullable(),
   exam: z.string().trim().min(2).max(50),
   academicClass: z.string().trim().min(2).max(50),
+  difficulty: z.enum(["BASIC", "MODERATE", "HARD"]).default("MODERATE"),
   type: z.string().trim().min(2).max(50).default("PRACTICE"),
   status: z.enum(["DRAFT", "PUBLISHED", "ACTIVE", "ARCHIVED"]).default("DRAFT"),
   durationMinutes: z.coerce.number().int().positive().max(1440),
   maxAttempts: z.coerce.number().int().positive().max(100).default(1),
   subscriptionRequired: z.boolean().default(false),
+  subjectName: z.string().trim().max(100).optional().nullable(),
 });
 
 const questionInputSchema = z.object({
@@ -196,6 +211,10 @@ app.post("/api/auth/login", async (request, response, next) => {
     }
     if (input.portal === "ADMIN" && user.role !== "ADMIN") {
       response.status(403).json({ error: "This account does not have administrator access." });
+      return;
+    }
+    if (input.portal === "TEACHER" && user.role !== "TEACHER" && user.role !== "ADMIN") {
+      response.status(403).json({ error: "This account does not have QP setter access." });
       return;
     }
     setSession(response, user);
@@ -283,19 +302,26 @@ app.get("/api/user/dashboard", async (request, response, next) => {
   }
 });
 
-app.use("/api/admin", requireAdmin);
+const difficultyToQuestionMap: Record<string, string> = {
+  BASIC: "EASY",
+  MODERATE: "MEDIUM",
+  HARD: "HARD",
+};
 
-app.get("/api/admin/overview", async (_request, response) => {
-  const [tests, questions, users, subjects] = await Promise.all([
-    prisma.test.count(),
-    prisma.question.count(),
-    prisma.user.count(),
-    prisma.subject.count(),
-  ]);
-  response.json({ counts: { tests, questions, users, subjects } });
-});
+async function recordAudit(actorId: string | undefined, action: string, entity: string, entityId: string) {
+  if (!actorId) return;
+  try {
+    await prisma.auditLog.create({
+      data: { actorId, action, entity, entityId },
+    });
+  } catch {
+    // Non-blocking audit log
+  }
+}
 
-app.get("/api/admin/tests", async (_request, response) => {
+const contentRouter = express.Router();
+
+contentRouter.get("/tests", async (_request, response) => {
   const tests = await prisma.test.findMany({
     include: { subject: true, _count: { select: { questions: true, attempts: true } } },
     orderBy: { updatedAt: "desc" },
@@ -303,22 +329,36 @@ app.get("/api/admin/tests", async (_request, response) => {
   response.json({ tests });
 });
 
-app.post("/api/admin/tests", async (request, response, next) => {
+contentRouter.post("/tests", async (request, response, next) => {
   try {
     const input = testInputSchema.parse(request.body);
+    const actor = await authenticated(request);
+    let subjectId: string | null = null;
+    if (input.subjectName && input.subjectName.trim().length >= 2) {
+      const subject = await prisma.subject.upsert({
+        where: { name_exam: { name: input.subjectName.trim(), exam: input.exam } },
+        update: {},
+        create: { name: input.subjectName.trim(), exam: input.exam },
+      });
+      subjectId = subject.id;
+    }
     const test = await prisma.test.create({
       data: {
         name: input.name,
         description: input.description ?? null,
         exam: input.exam,
         academicClass: input.academicClass,
+        difficulty: input.difficulty,
         type: input.type,
         status: input.status,
         durationMinutes: input.durationMinutes,
         maxAttempts: input.maxAttempts,
         subscriptionRequired: input.subscriptionRequired,
+        subjectId,
       },
+      include: { subject: true, _count: { select: { questions: true, attempts: true } } },
     });
+    await recordAudit(actor?.id, "CREATE_TEST", "Test", test.id);
     response.status(201).json({ test });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -329,9 +369,28 @@ app.post("/api/admin/tests", async (request, response, next) => {
   }
 });
 
-app.patch("/api/admin/tests/:id", async (request, response, next) => {
+contentRouter.patch("/tests/:id", async (request, response, next) => {
   try {
     const input = testInputSchema.partial().parse(request.body);
+    const actor = await authenticated(request);
+    const existing = await prisma.test.findUnique({ where: { id: request.params.id } });
+    if (!existing) {
+      response.status(404).json({ error: "Test not found." });
+      return;
+    }
+    let subjectUpdate: { subjectId?: string | null } = {};
+    if (input.subjectName !== undefined) {
+      if (input.subjectName && input.subjectName.trim().length >= 2) {
+        const subject = await prisma.subject.upsert({
+          where: { name_exam: { name: input.subjectName.trim(), exam: input.exam ?? existing.exam } },
+          update: {},
+          create: { name: input.subjectName.trim(), exam: input.exam ?? existing.exam },
+        });
+        subjectUpdate = { subjectId: subject.id };
+      } else {
+        subjectUpdate = { subjectId: null };
+      }
+    }
     const test = await prisma.test.update({
       where: { id: request.params.id },
       data: {
@@ -339,13 +398,17 @@ app.patch("/api/admin/tests/:id", async (request, response, next) => {
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.exam !== undefined ? { exam: input.exam } : {}),
         ...(input.academicClass !== undefined ? { academicClass: input.academicClass } : {}),
+        ...(input.difficulty !== undefined ? { difficulty: input.difficulty } : {}),
         ...(input.type !== undefined ? { type: input.type } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
         ...(input.maxAttempts !== undefined ? { maxAttempts: input.maxAttempts } : {}),
         ...(input.subscriptionRequired !== undefined ? { subscriptionRequired: input.subscriptionRequired } : {}),
+        ...subjectUpdate,
       },
+      include: { subject: true, _count: { select: { questions: true, attempts: true } } },
     });
+    await recordAudit(actor?.id, "UPDATE_TEST", "Test", test.id);
     response.json({ test });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -356,22 +419,47 @@ app.patch("/api/admin/tests/:id", async (request, response, next) => {
   }
 });
 
-app.delete("/api/admin/tests/:id", async (request, response) => {
-  await prisma.test.delete({ where: { id: request.params.id } });
-  response.json({ ok: true });
+contentRouter.delete("/tests/:id", async (request, response, next) => {
+  try {
+    const actor = await authenticated(request);
+    await prisma.test.delete({ where: { id: request.params.id } });
+    await recordAudit(actor?.id, "DELETE_TEST", "Test", request.params.id);
+    response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      response.status(409).json({ error: "Cannot delete this test because students have already attempted it. Archive it instead." });
+      return;
+    }
+    next(error);
+  }
 });
 
-app.post("/api/admin/tests/:id/questions/auto", async (request, response, next) => {
+contentRouter.post("/tests/:id/questions/auto", async (request, response, next) => {
   try {
     const test = await prisma.test.findUnique({ where: { id: request.params.id } });
     if (!test) {
       response.status(404).json({ error: "Test not found." });
       return;
     }
-    const questions = await prisma.question.findMany({
-      where: { exam: test.exam, academicClass: test.academicClass, status: { in: ["PUBLISHED", "DRAFT"] } },
-      orderBy: { createdAt: "asc" },
-    });
+    const targetDifficulty = difficultyToQuestionMap[test.difficulty] ?? null;
+    const baseWhere: Prisma.QuestionWhereInput = {
+      exam: test.exam,
+      academicClass: test.academicClass,
+      status: { in: ["PUBLISHED", "DRAFT"] },
+      ...(test.subjectId ? { subjectId: test.subjectId } : {}),
+    };
+    let questions = targetDifficulty
+      ? await prisma.question.findMany({
+          where: { ...baseWhere, difficulty: targetDifficulty },
+          orderBy: { createdAt: "asc" },
+        })
+      : [];
+    if (questions.length === 0) {
+      questions = await prisma.question.findMany({
+        where: baseWhere,
+        orderBy: { createdAt: "asc" },
+      });
+    }
     await prisma.testQuestion.deleteMany({ where: { testId: test.id } });
     await prisma.testQuestion.createMany({
       data: questions.map((question, index) => ({ testId: test.id, questionId: question.id, position: index + 1 })),
@@ -383,7 +471,7 @@ app.post("/api/admin/tests/:id/questions/auto", async (request, response, next) 
   }
 });
 
-app.get("/api/admin/questions", async (_request, response) => {
+contentRouter.get("/questions", async (_request, response) => {
   const questions = await prisma.question.findMany({
     include: { subject: true, chapter: true, options: true },
     orderBy: { updatedAt: "desc" },
@@ -391,11 +479,11 @@ app.get("/api/admin/questions", async (_request, response) => {
   response.json({ questions });
 });
 
-app.post("/api/admin/questions", async (request, response, next) => {
+contentRouter.post("/questions", async (request, response, next) => {
   try {
     const input = questionInputSchema.parse(request.body);
-    const admin = await authenticated(request);
-    if (!admin) {
+    const actor = await authenticated(request);
+    if (!actor) {
       response.status(401).json({ error: "Unauthorized" });
       return;
     }
@@ -425,7 +513,7 @@ app.post("/api/admin/questions", async (request, response, next) => {
         negativeMarks: input.negativeMarks,
         subjectId: subject.id,
         chapterId: chapter?.id ?? null,
-        createdById: admin.id,
+        createdById: actor.id,
         options: {
           create: input.options.map((option) => ({
             label: option.label,
@@ -445,9 +533,32 @@ app.post("/api/admin/questions", async (request, response, next) => {
   }
 });
 
-app.delete("/api/admin/questions/:id", async (request, response) => {
-  await prisma.question.delete({ where: { id: request.params.id } });
-  response.json({ ok: true });
+contentRouter.delete("/questions/:id", async (request, response, next) => {
+  try {
+    await prisma.question.delete({ where: { id: request.params.id } });
+    response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      response.status(409).json({ error: "Cannot delete this question because it is linked to existing tests or student attempts." });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.use("/api/qp", requireQpSetter, contentRouter);
+
+app.use("/api/admin", requireAdmin);
+app.use("/api/admin", contentRouter);
+
+app.get("/api/admin/overview", async (_request, response) => {
+  const [tests, questions, users, subjects] = await Promise.all([
+    prisma.test.count(),
+    prisma.question.count(),
+    prisma.user.count(),
+    prisma.subject.count(),
+  ]);
+  response.json({ counts: { tests, questions, users, subjects } });
 });
 
 app.get("/api/admin/users", async (_request, response) => {

@@ -27,6 +27,26 @@ async function seed() {
   });
   console.log("Admin ready:", admin.email);
 
+  // 1b. Create or update Default Teacher (QP Setter)
+  const teacherPasswordHash = await bcrypt.hash("Teacher1q#", 12);
+  const teacher = await prisma.user.upsert({
+    where: { email: "teacher@preeminent.local" },
+    update: {
+      name: "Teacher",
+      passwordHash: teacherPasswordHash,
+      role: "TEACHER",
+      accountStatus: "ACTIVE",
+    },
+    create: {
+      name: "Teacher",
+      email: "teacher@preeminent.local",
+      passwordHash: teacherPasswordHash,
+      role: "TEACHER",
+      accountStatus: "ACTIVE",
+    },
+  });
+  console.log("Teacher ready:", teacher.email);
+
   // 2. Create or update Demo Student
   const studentPasswordHash = await bcrypt.hash("Student@12345", 12);
   const student = await prisma.user.upsert({
@@ -208,6 +228,7 @@ async function seed() {
       instructions: "Each question carries 4 marks. For single MCQ questions, incorrect answers deduct 1 mark. Numeric questions have no negative marking.",
       exam: "JEE_MAIN",
       academicClass: "CLASS_11",
+      difficulty: "MODERATE",
       type: "PRACTICE",
       status: "PUBLISHED",
       durationMinutes: 180,
