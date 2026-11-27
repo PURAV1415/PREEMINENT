@@ -48,13 +48,16 @@ describe("PREEMINENT client", () => {
     const examParam = "MHT_CET";
     const difficultyParam = "MODERATE";
 
-    const difficulties = ["BASIC", "MODERATE", "HARD"].map(
-      (level) => `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level}`,
+    const difficulties = ["BASIC", "MODERATE", "HARD", "MOCK"].map((level) =>
+      level === "MOCK"
+        ? `/series?class=${classParam}&exam=${examParam}&type=mock`
+        : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level}`,
     );
     expect(difficulties).toEqual([
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=BASIC",
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE",
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=HARD",
+      "/series?class=CLASS_12&exam=MHT_CET&type=mock",
     ]);
 
     const subjects = [

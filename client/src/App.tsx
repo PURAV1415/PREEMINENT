@@ -377,6 +377,12 @@ const DIFFICULTY_LEVELS = [
     tagline: "Challenging & rank-booster problems",
     icon: Flame,
   },
+  {
+    key: "MOCK",
+    name: "Mock",
+    tagline: "Full-length timed exam simulation",
+    icon: Award,
+  },
 ];
 
 function DifficultySelectionPage() {
@@ -402,12 +408,20 @@ function DifficultySelectionPage() {
       <div className="subject-cards-grid difficulty-cards-grid">
         {DIFFICULTY_LEVELS.map((level) => {
           const Icon = level.icon;
+          const targetPath =
+            level.key === "MOCK"
+              ? `/series?class=${classParam}&exam=${examParam}&type=mock`
+              : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`;
+          const ariaLabel =
+            level.key === "MOCK"
+              ? `${level.name} tests for ${displayClass} ${displayExam}`
+              : `${level.name} difficulty for ${displayClass} ${displayExam}`;
           return (
             <Link
-              to={`/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`}
+              to={targetPath}
               key={level.key}
               className="class-glow-card subject-glow-card"
-              aria-label={`${level.name} difficulty for ${displayClass} ${displayExam}`}
+              aria-label={ariaLabel}
             >
               <div className="card-burst-accents left-burst" aria-hidden="true">
                 <span className="burst-dash" />
@@ -603,10 +617,14 @@ function SeriesPage() {
           {typeFilter === "mock" && <span className="series-tag">Mock Test</span>}
           {classFilter && examFilter && (
             <Link
-              to={`/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`}
+              to={
+                typeFilter === "mock" && !difficultyFilter
+                  ? `/difficulty?class=${classFilter}&exam=${examFilter}`
+                  : `/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`
+              }
               style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}
             >
-              ← Back to Subjects
+              {typeFilter === "mock" && !difficultyFilter ? "← Back to Difficulty" : "← Back to Subjects"}
             </Link>
           )}
           <Link to="/series" style={{ color: "#d8b4fe", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}>
@@ -627,8 +645,15 @@ function SeriesPage() {
           </p>
           {classFilter && examFilter && (
             <div style={{ marginTop: "16px" }}>
-              <Link className="button button-small" to={`/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`}>
-                ← Choose another subject
+              <Link
+                className="button button-small"
+                to={
+                  typeFilter === "mock" && !difficultyFilter
+                    ? `/difficulty?class=${classFilter}&exam=${examFilter}`
+                    : `/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`
+                }
+              >
+                {typeFilter === "mock" && !difficultyFilter ? "← Choose another option" : "← Choose another subject"}
               </Link>
             </div>
           )}
