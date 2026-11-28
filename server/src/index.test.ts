@@ -1,5 +1,7 @@
+import crypto from "node:crypto";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { app } from "./index.js";
+import { verifyCashfreeWebhookSignature } from "./cashfree.js";
 import http from "http";
 
 describe("PREEMINENT Backend API", () => {
@@ -182,5 +184,35 @@ describe("PREEMINENT Backend API", () => {
       }),
     });
     expect(res.status).toBe(403);
+  });
+
+  it("exposes payment config without secrets and requires auth for order creation and verification", async () => {
+    const cfgRes = await fetch(`${baseUrl}/api/payments/config`);
+    expect(cfgRes.status).toBe(200);
+    const cfgJson = await cfgRes.json();
+    expect(cfgJson.amount).toBe(500);
+    expect(cfgJson.currency).toBe("INR");
+    expect(cfgJson.environment).toBe("sandbox");
+    expect(cfgJson.secretKey).toBeUndefined();
+
+    const createRes = await fetch(`${baseUrl}/api/payments/create-order`, { method: "POST" });
+    expect(createRes.status).toBe(401);
+
+    const verifyRes = await fetch(`${baseUrl}/api/payments/verify/PREEMINENT_TEST`);
+    expect(verifyRes.status).toBe(401);
+  });
+
+  it("verifies Cashfree webhook HMAC-SHA256 signatures", () => {
+    const secret = "test_cashfree_secret_key_123";
+    const timestamp = "1700000000";
+    const rawBody = JSON.stringify({ type: "PAYMENT_SUCCESS_WEBHOOK", data: { order: { order_id: "ORD_1" } } });
+    const validSignature = crypto
+      .createHmac("sha256", secret)
+      .update(`${timestamp}${rawBody}`)
+      .digest("base64");
+
+    expect(verifyCashfreeWebhookSignature(rawBody, timestamp, validSignature, secret)).toBe(true);
+    expect(verifyCashfreeWebhookSignature(rawBody, timestamp, "invalid_sig", secret)).toBe(false);
+    expect(verifyCashfreeWebhookSignature(rawBody + " ", timestamp, validSignature, secret)).toBe(false);
   });
 });

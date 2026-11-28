@@ -4,10 +4,20 @@ import cors from "cors";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { PrismaClient, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import {
+  CashfreeApiError,
+  type CashfreeConfig,
+  PREMIUM_DURATION_DAYS,
+  PREMIUM_PRICE_INR,
+  createCashfreeOrder,
+  fetchCashfreeOrderStatus,
+  verifyCashfreeWebhookSignature,
+} from "./cashfree.js";
 
 const env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -15,6 +25,9 @@ const env = z.object({
   CLIENT_URL: z.string().url().default("http://localhost:5173"),
   DATABASE_URL: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(32).default("local-development-secret-change-me-123"),
+  CASHFREE_APP_ID: z.string().trim().min(1).optional(),
+  CASHFREE_SECRET_KEY: z.string().trim().min(1).optional(),
+  CASHFREE_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
 }).parse(process.env);
 
 export const prisma = new PrismaClient();
@@ -37,7 +50,12 @@ app.use(cors({
   },
   credentials: true,
 }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({
+  limit: "1mb",
+  verify: (req, _res, buf) => {
+    (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+  },
+}));
 app.use(cookieParser());
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false }));
 
@@ -860,6 +878,290 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
         breakdown,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+function getCashfreeConfig(): CashfreeConfig | null {
+  if (!env.CASHFREE_APP_ID || !env.CASHFREE_SECRET_KEY) return null;
+  return {
+    appId: env.CASHFREE_APP_ID,
+    secretKey: env.CASHFREE_SECRET_KEY,
+    environment: env.CASHFREE_ENV,
+  };
+}
+
+function resolveClientOrigin(request: express.Request): string {
+  const origin = request.headers.origin;
+  if (origin && (allowedOrigins.has(origin) || origin.endsWith(".vercel.app"))) {
+    return origin.replace(/\/$/, "");
+  }
+  return env.CLIENT_URL.replace(/\/$/, "");
+}
+
+async function activateSubscriptionForPayment(paymentId: string, providerPaymentId: string | null) {
+  return prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!payment) return null;
+    if (payment.status === "PAID" && payment.subscriptionId) {
+      return { payment, alreadyActivated: true };
+    }
+
+    const startsAt = new Date();
+    const endsAt = new Date(startsAt.getTime() + PREMIUM_DURATION_DAYS * 24 * 60 * 60 * 1000);
+    const subscription = await tx.subscription.create({
+      data: {
+        userId: payment.userId,
+        status: "ACTIVE",
+        startsAt,
+        endsAt,
+        providerReference: payment.orderId,
+      },
+    });
+
+    const updatedPayment = await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: "PAID",
+        providerPaymentId: providerPaymentId ?? payment.providerPaymentId,
+        subscriptionId: subscription.id,
+      },
+    });
+
+    return { payment: updatedPayment, subscription, alreadyActivated: false };
+  });
+}
+
+app.get("/api/payments/config", (_request, response) => {
+  const config = getCashfreeConfig();
+  response.json({
+    configured: Boolean(config),
+    environment: env.CASHFREE_ENV,
+    amount: PREMIUM_PRICE_INR,
+    currency: "INR",
+  });
+});
+
+app.post("/api/payments/create-order", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Please log in to purchase premium access." });
+      return;
+    }
+
+    const config = getCashfreeConfig();
+    if (!config) {
+      response.status(503).json({ error: "Payment gateway is not configured." });
+      return;
+    }
+
+    const activeSubscription = await prisma.subscription.findFirst({
+      where: { userId: user.id, status: "ACTIVE", endsAt: { gt: new Date() } },
+    });
+    if (activeSubscription) {
+      response.status(409).json({ error: "You already have an active premium subscription." });
+      return;
+    }
+
+    const orderId = `PREEMINENT_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    const origin = resolveClientOrigin(request);
+    const returnUrl = `${origin}/payment-status?order_id={order_id}`;
+    const notifyUrl = `${origin}/api/payments/webhook`;
+
+    const cfOrder = await createCashfreeOrder(config, {
+      orderId,
+      amount: PREMIUM_PRICE_INR,
+      currency: "INR",
+      customerId: user.id,
+      customerName: user.name,
+      customerEmail: user.email,
+      returnUrl,
+      notifyUrl,
+    });
+
+    await prisma.payment.create({
+      data: {
+        userId: user.id,
+        orderId: cfOrder.order_id,
+        amount: PREMIUM_PRICE_INR,
+        currency: "INR",
+        status: "CREATED",
+      },
+    });
+
+    response.status(201).json({
+      orderId: cfOrder.order_id,
+      paymentSessionId: cfOrder.payment_session_id,
+      environment: config.environment,
+      amount: PREMIUM_PRICE_INR,
+      currency: "INR",
+    });
+  } catch (error) {
+    if (error instanceof CashfreeApiError) {
+      console.error("Cashfree create-order error:", error.message);
+      response.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.get("/api/payments/verify/:orderId", async (request, response, next) => {
+  try {
+    const user = await authenticated(request);
+    if (!user) {
+      response.status(401).json({ error: "Please log in to verify your payment." });
+      return;
+    }
+
+    const config = getCashfreeConfig();
+    if (!config) {
+      response.status(503).json({ error: "Payment gateway is not configured." });
+      return;
+    }
+
+    const payment = await prisma.payment.findUnique({
+      where: { orderId: request.params.orderId },
+    });
+    if (!payment || payment.userId !== user.id) {
+      response.status(404).json({ error: "Payment order not found." });
+      return;
+    }
+
+    if (payment.status === "PAID" && payment.subscriptionId) {
+      response.json({
+        status: "PAID",
+        orderId: payment.orderId,
+        amount: payment.amount,
+        currency: payment.currency,
+        message: "Payment verified and premium access is active.",
+        subscriptionActive: true,
+      });
+      return;
+    }
+
+    const cfStatus = await fetchCashfreeOrderStatus(config, payment.orderId);
+
+    if (cfStatus.state === "PAID") {
+      await activateSubscriptionForPayment(payment.id, cfStatus.providerPaymentId);
+      await recordAudit(user.id, "PAYMENT_VERIFIED", "Payment", payment.id);
+      response.json({
+        status: "PAID",
+        orderId: payment.orderId,
+        amount: payment.amount,
+        currency: payment.currency,
+        message: cfStatus.message,
+        subscriptionActive: true,
+      });
+      return;
+    }
+
+    if (cfStatus.state === "FAILED") {
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: "FAILED",
+          providerPaymentId: cfStatus.providerPaymentId ?? payment.providerPaymentId,
+        },
+      });
+      response.json({
+        status: "FAILED",
+        orderId: payment.orderId,
+        amount: payment.amount,
+        currency: payment.currency,
+        message: cfStatus.message,
+        subscriptionActive: false,
+      });
+      return;
+    }
+
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: "PENDING",
+        providerPaymentId: cfStatus.providerPaymentId ?? payment.providerPaymentId,
+      },
+    });
+    response.json({
+      status: "PENDING",
+      orderId: payment.orderId,
+      amount: payment.amount,
+      currency: payment.currency,
+      message: cfStatus.message,
+      subscriptionActive: false,
+    });
+  } catch (error) {
+    if (error instanceof CashfreeApiError) {
+      console.error("Cashfree verify error:", error.message);
+      response.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.post("/api/payments/webhook", async (request, response, next) => {
+  try {
+    const config = getCashfreeConfig();
+    if (!config) {
+      response.status(503).json({ error: "Payment gateway is not configured." });
+      return;
+    }
+
+    const rawBody = (request as express.Request & { rawBody?: string }).rawBody ?? "";
+    const timestamp = request.header("x-webhook-timestamp");
+    const signature = request.header("x-webhook-signature");
+
+    if (!verifyCashfreeWebhookSignature(rawBody, timestamp, signature, config.secretKey)) {
+      response.status(401).json({ error: "Invalid webhook signature." });
+      return;
+    }
+
+    const payload = request.body as {
+      type?: string;
+      data?: {
+        order?: { order_id?: string };
+        payment?: { cf_payment_id?: string | number; payment_status?: string };
+      };
+    };
+
+    const orderId = payload?.data?.order?.order_id;
+    if (!orderId) {
+      response.json({ received: true });
+      return;
+    }
+
+    const payment = await prisma.payment.findUnique({ where: { orderId } });
+    if (!payment) {
+      response.json({ received: true });
+      return;
+    }
+
+    const cfPaymentId = payload?.data?.payment?.cf_payment_id
+      ? String(payload.data.payment.cf_payment_id)
+      : null;
+    const paymentStatus = payload?.data?.payment?.payment_status?.toUpperCase();
+    const eventType = payload?.type?.toUpperCase() ?? "";
+
+    if (paymentStatus === "SUCCESS" || eventType === "PAYMENT_SUCCESS_WEBHOOK") {
+      await activateSubscriptionForPayment(payment.id, cfPaymentId);
+    } else if (
+      paymentStatus === "FAILED" ||
+      paymentStatus === "USER_DROPPED" ||
+      eventType === "PAYMENT_FAILED_WEBHOOK" ||
+      eventType === "PAYMENT_USER_DROPPED_WEBHOOK"
+    ) {
+      if (payment.status !== "PAID") {
+        await prisma.payment.update({
+          where: { id: payment.id },
+          data: { status: "FAILED", providerPaymentId: cfPaymentId ?? payment.providerPaymentId },
+        });
+      }
+    }
+
+    response.json({ received: true });
   } catch (error) {
     next(error);
   }

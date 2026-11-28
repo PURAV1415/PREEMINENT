@@ -1,3 +1,4 @@
+import { load } from "@cashfreepayments/cashfree-js";
 import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, Flame, FlaskConical, Gauge, GraduationCap, Home as HomeIcon, Layers, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
 import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -221,6 +222,7 @@ export function App() {
       />
       <Route path="/teacher" element={<Navigate to="/qp-setter" replace />} />
       <Route path="/pricing" element={<PageShell title="Pricing"><PricingPage /></PageShell>} />
+      <Route path="/payment-status" element={<PageShell title="Payment Status"><PaymentStatusPage /></PageShell>} />
       <Route path="/about" element={<PageShell title="About"><SimplePage title="About PREEMINENT" text="Structured practice and honest performance insights for competitive exam preparation." /></PageShell>} />
       <Route path="/contact" element={<PageShell title="Contact"><SimplePage title="Contact" text="Configure a support address and contact workflow before production launch." /></PageShell>} />
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -286,7 +288,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
           <div className="approach-points"><div><span>01</span><h3>Practice with purpose</h3><p>Exam-style tests built around the concepts that matter most.</p></div><div><span>02</span><h3>Measure what matters</h3><p>Know your speed, accuracy, and chapter-level performance.</p></div><div><span>03</span><h3>Improve every day</h3><p>Use your data to focus your time where it creates the biggest gains.</p></div></div>
         </section>
 
-        <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Razorpay when configured.</p><Link className="button" to="/register">Get started <ArrowRight size={17} /></Link></div></section>
+        <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Cashfree Hosted Checkout.</p><Link className="button" to="/pricing">Purchase now <ArrowRight size={17} /></Link></div></section>
       </main>
       <footer>
         <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
@@ -1071,6 +1073,9 @@ function TestPage() {
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const location = useLocation();
+  const redirectParam = new URLSearchParams(location.search).get("redirect");
+  const safeRedirect = redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//") ? redirectParam : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1101,7 +1106,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           ? "/admin"
           : mode === "login" && portal === "TEACHER"
             ? "/qp-setter"
-            : "/dashboard";
+            : safeRedirect ?? "/dashboard";
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Unable to continue.");
     } finally {
@@ -1473,7 +1478,182 @@ function AdminPage() {
 }
 
 function PricingPage() {
-  return <section className="content-card pricing-page"><div><div className="eyebrow">PREEMINENT PREMIUM</div><h2>One clear plan</h2><p>Premium access is ₹500. Payment activation is available only after a verified Razorpay payment is configured.</p></div><div className="price"><strong>₹500</strong><span>/ premium access</span><Link className="button" to="/register">Create account <ArrowRight size={17} /></Link></div></section>;
+  const [checking, setChecking] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [hasPremium, setHasPremium] = useState(false);
+  const [gatewayConfigured, setGatewayConfigured] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    Promise.all([
+      fetch(`${apiUrl}/user/dashboard`, { credentials: "include" })
+        .then((res) => (res.ok ? readJson<{ metrics?: { subscription?: string } }>(res) : null))
+        .catch(() => null),
+      fetch(`${apiUrl}/payments/config`)
+        .then((res) => (res.ok ? readJson<{ configured?: boolean }>(res) : null))
+        .catch(() => null),
+    ])
+      .then(([dash, cfg]) => {
+        if (dash) {
+          setLoggedIn(true);
+          setHasPremium(dash.metrics?.subscription === "Active Premium");
+        }
+        if (cfg && cfg.configured === false) {
+          setGatewayConfigured(false);
+        }
+      })
+      .finally(() => setChecking(false));
+  }, []);
+
+  async function startCheckout() {
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch(`${apiUrl}/payments/create-order`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await readJson<{
+        orderId?: string;
+        paymentSessionId?: string;
+        environment?: "sandbox" | "production";
+        error?: string;
+      }>(response);
+
+      if (!response.ok || !data.paymentSessionId) {
+        throw new Error(data.error ?? "Unable to initiate Cashfree checkout.");
+      }
+
+      const cashfree = await load({ mode: data.environment ?? "sandbox" });
+      await cashfree.checkout({
+        paymentSessionId: data.paymentSessionId,
+        redirectTarget: "_self",
+      });
+    } catch (checkoutError) {
+      setError(checkoutError instanceof Error ? checkoutError.message : "Unable to start payment.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="content-card pricing-page">
+      <div>
+        <div className="eyebrow">PREEMINENT PREMIUM</div>
+        <h2>One clear plan</h2>
+        <p>
+          Unlock all premium test series and full-length mock exams for ₹500. Payments are securely processed via Cashfree Hosted Checkout.
+        </p>
+        {error && <div className="error-banner" style={{ marginTop: "14px" }}>{error}</div>}
+      </div>
+      <div className="price">
+        <strong>₹500</strong>
+        <span>/ premium access</span>
+        {checking ? (
+          <button className="button" type="button" disabled>Loading...</button>
+        ) : hasPremium ? (
+          <>
+            <span className="series-tag" style={{ marginBottom: "8px" }}>Active Premium</span>
+            <Link className="button" to="/dashboard">Go to dashboard <ArrowRight size={17} /></Link>
+          </>
+        ) : !loggedIn ? (
+          <>
+            <Link className="button" to="/login?redirect=/pricing">Log in to purchase <ArrowRight size={17} /></Link>
+            <Link to="/register?redirect=/pricing" style={{ color: "#c084fc", fontSize: "13px", textDecoration: "underline" }}>
+              New here? Create an account
+            </Link>
+          </>
+        ) : (
+          <button
+            className="button"
+            type="button"
+            onClick={startCheckout}
+            disabled={busy || !gatewayConfigured}
+          >
+            {busy ? "Redirecting to Cashfree..." : !gatewayConfigured ? "Gateway not configured" : "Purchase with Cashfree"}
+            {!busy && gatewayConfigured && <ArrowRight size={17} />}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PaymentStatusPage() {
+  const location = useLocation();
+  const orderId = new URLSearchParams(location.search).get("order_id") ?? "";
+  const [status, setStatus] = useState<"LOADING" | "PAID" | "PENDING" | "FAILED" | "ERROR">("LOADING");
+  const [message, setMessage] = useState("Verifying your payment with Cashfree...");
+
+  async function verifyOrder() {
+    if (!orderId) {
+      setStatus("ERROR");
+      setMessage("Missing order ID in return URL.");
+      return;
+    }
+    setStatus("LOADING");
+    setMessage("Verifying your payment with Cashfree...");
+    try {
+      const response = await fetch(`${apiUrl}/payments/verify/${encodeURIComponent(orderId)}`, {
+        credentials: "include",
+      });
+      const data = await readJson<{
+        status?: "PAID" | "PENDING" | "FAILED";
+        message?: string;
+        error?: string;
+      }>(response);
+      if (!response.ok) {
+        throw new Error(data.error ?? "Unable to verify payment.");
+      }
+      setStatus(data.status ?? "PENDING");
+      setMessage(data.message ?? "Payment status updated.");
+    } catch (verifyError) {
+      setStatus("ERROR");
+      setMessage(verifyError instanceof Error ? verifyError.message : "Unable to verify payment.");
+    }
+  }
+
+  useEffect(() => {
+    void verifyOrder();
+  }, [orderId]);
+
+  return (
+    <section className="content-card">
+      <div className="eyebrow">CASHFREE CHECKOUT</div>
+      <h2>
+        {status === "LOADING" && "Verifying payment..."}
+        {status === "PAID" && "Payment successful"}
+        {status === "PENDING" && "Payment pending"}
+        {(status === "FAILED" || status === "ERROR") && "Payment not completed"}
+      </h2>
+      {orderId && <p className="muted" style={{ marginBottom: "10px" }}>Order ID: {orderId}</p>}
+      <p>{message}</p>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", marginTop: "20px" }}>
+        {status === "PAID" && (
+          <>
+            <Link className="button" to="/series">Explore test series <ArrowRight size={17} /></Link>
+            <Link className="button button-small" to="/dashboard">Go to dashboard</Link>
+          </>
+        )}
+        {status === "PENDING" && (
+          <>
+            <button className="button" type="button" onClick={() => void verifyOrder()}>
+              Re-check payment status
+            </button>
+            <Link className="button button-small" to="/dashboard">Go to dashboard</Link>
+          </>
+        )}
+        {(status === "FAILED" || status === "ERROR") && (
+          <>
+            <Link className="button" to="/pricing">Try again <ArrowRight size={17} /></Link>
+            <Link className="button button-small" to="/dashboard">Back to dashboard</Link>
+          </>
+        )}
+      </div>
+    </section>
+  );
 }
 
 function SimplePage({ title, text }: { title: string; text: string }) {
