@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+
 type SubjectName = "Physics" | "Chemistry" | "Mathematics";
 type AnswerLabel = "A" | "B" | "C" | "D";
+type TestDifficulty = "BASIC" | "MODERATE" | "HARD";
 
 type StarterQuestion = {
   id: string;
@@ -28,6 +31,23 @@ type ChapterPreviewPlan = {
   instructions: string;
   test: StarterTest;
   question: StarterQuestion;
+};
+
+type ExistingChapterPreviewPlan = {
+  id: string;
+  groupHash: string;
+  name: string;
+  description: string;
+  instructions: string;
+  examLabel: string;
+  classLabel: string;
+  subjectName: string;
+  chapterName: string;
+  exam: string;
+  academicClass: string;
+  difficulty: TestDifficulty;
+  subjectId: string;
+  questionIds: string[];
 };
 
 function mcq(
@@ -458,6 +478,21 @@ function scoringFor(test: StarterTest, question: StarterQuestion) {
   };
 }
 
+function toTestDifficulty(questionDifficulty: string): TestDifficulty | null {
+  switch (questionDifficulty.toUpperCase()) {
+    case "EASY":
+    case "BASIC":
+      return "BASIC";
+    case "MEDIUM":
+    case "MODERATE":
+      return "MODERATE";
+    case "HARD":
+      return "HARD";
+    default:
+      return null;
+  }
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
   if ([...args].some((arg) => arg !== "--apply" && arg !== "--dry-run")) {
@@ -577,17 +612,122 @@ async function main() {
       }
     }
 
+    const existingChapterGroups = new Map<string, ExistingChapterPreviewPlan>();
+    const publishedJeeQuestions = await prisma.question.findMany({
+      where: {
+        exam: { in: ["JEE_MAIN", "JEE_ADVANCED"] },
+        academicClass: { in: ["CLASS_11", "CLASS_12"] },
+        status: "PUBLISHED",
+        chapterId: { not: null },
+        NOT: { id: { startsWith: "chapter-preview-" } },
+      },
+      include: { subject: true, chapter: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+
+    for (const question of publishedJeeQuestions) {
+      if (!question.chapter) continue;
+      const difficulty = toTestDifficulty(question.difficulty);
+      if (!difficulty) continue;
+
+      const groupKey = JSON.stringify([
+        question.exam,
+        question.academicClass,
+        question.subjectId,
+        question.chapterId,
+        difficulty,
+      ]);
+      const existing = existingChapterGroups.get(groupKey);
+      if (existing) {
+        existing.questionIds.push(question.id);
+        continue;
+      }
+
+      const examLabel = question.exam === "JEE_MAIN" ? "JEE Main" : "JEE Advanced";
+      const classLabel = question.academicClass === "CLASS_12" ? "Class 12" : "Class 11";
+      const idSuffix = createHash("sha256").update(groupKey).digest("hex").slice(0, 20);
+      existingChapterGroups.set(groupKey, {
+        id: `chapter-bank-preview-${idSuffix}`,
+        groupHash: idSuffix,
+        name: `${examLabel} ${classLabel} - ${question.subject.name}: ${question.chapter.name} (${difficulty} Chapter Preview)`,
+        description: "",
+        instructions: "Preview only; marking is determined by the individual questions.",
+        examLabel,
+        classLabel,
+        subjectName: question.subject.name,
+        chapterName: question.chapter.name,
+        exam: question.exam,
+        academicClass: question.academicClass,
+        difficulty,
+        subjectId: question.subjectId,
+        questionIds: [question.id],
+      });
+    }
+
+    const existingQuestionPreviewsToCreate: ExistingChapterPreviewPlan[] = [];
+    for (const preview of existingChapterGroups.values()) {
+      const isCompleteChapterTest = preview.questionIds.length >= 50;
+      if (isCompleteChapterTest) {
+        preview.id = `chapter-bank-test-${preview.groupHash}`;
+        preview.questionIds = preview.questionIds.slice(0, 50);
+        preview.name =
+          `${preview.examLabel} ${preview.classLabel} - ${preview.subjectName}: ` +
+          `${preview.chapterName} (${preview.difficulty} Chapter Test)`;
+        preview.description = `Complete 50-question ${preview.chapterName} test at ${preview.difficulty.toLowerCase()} difficulty.`;
+        preview.instructions = "50 questions. Marking is determined by the individual questions.";
+      } else {
+        preview.description =
+          `Short ${preview.chapterName} preview. Full 50-question tests for each difficulty are still in progress.`;
+      }
+
+      const existing = await prisma.test.findUnique({
+        where: { id: preview.id },
+        include: {
+          subject: true,
+          questions: { select: { questionId: true } },
+          _count: { select: { questions: true } },
+        },
+      });
+
+      if (existing) {
+        const linkedIds = new Set(existing.questions.map((item) => item.questionId));
+        const complete =
+          existing.name === preview.name &&
+          existing.description === preview.description &&
+          existing.instructions === preview.instructions &&
+          existing.status === "PUBLISHED" &&
+          existing.exam === preview.exam &&
+          existing.academicClass === preview.academicClass &&
+          existing.difficulty === preview.difficulty &&
+          existing.subjectId === preview.subjectId &&
+          existing._count.questions === preview.questionIds.length &&
+          preview.questionIds.every((id) => linkedIds.has(id));
+        if (!complete) {
+          throw new Error(`Existing chapter preview ${preview.id} does not match the published question bank; nothing was changed.`);
+        }
+        console.log(`Already present: ${preview.name}`);
+        continue;
+      }
+
+      existingQuestionPreviewsToCreate.push(preview);
+    }
+
     const newStarterQuestionCount = plansToCreate.reduce((total, test) => total + test.questions.length, 0);
     console.log(
       `Target: Railway production MySQL. New records: ${plansToCreate.length} starter tests, ` +
-      `${newStarterQuestionCount} starter questions, ${chapterPreviewsToCreate.length} chapter preview tests.`,
+      `${newStarterQuestionCount} starter questions, ${chapterPreviewsToCreate.length} supplied-list previews, ` +
+      `${existingQuestionPreviewsToCreate.length} previews from the published JEE question bank.`,
     );
 
     if (!isApply) {
       console.log("Dry run only. Re-run with --apply to publish the missing starter tests and chapter previews.");
       return;
     }
-    if (plansToCreate.length === 0 && chapterPreviewsToCreate.length === 0) {
+    if (
+      plansToCreate.length === 0 &&
+      chapterPreviewsToCreate.length === 0 &&
+      existingQuestionPreviewsToCreate.length === 0
+    ) {
       console.log("All starter tests and chapter previews are already present; no database changes were needed.");
       return;
     }
@@ -740,6 +880,31 @@ async function main() {
         });
       }
 
+      for (const preview of existingQuestionPreviewsToCreate) {
+        testsToCreate.push({
+          id: preview.id,
+          name: preview.name,
+          description: preview.description,
+          instructions: preview.instructions,
+          exam: preview.exam,
+          academicClass: preview.academicClass,
+          difficulty: preview.difficulty,
+          type: "PRACTICE",
+          status: "PUBLISHED",
+          durationMinutes: Math.max(5, preview.questionIds.length * 2),
+          maxAttempts: 5,
+          subscriptionRequired: false,
+          subjectId: preview.subjectId,
+        });
+        testQuestionsToCreate.push(
+          ...preview.questionIds.map((questionId, index) => ({
+            testId: preview.id,
+            questionId,
+            position: index + 1,
+          })),
+        );
+      }
+
       await transaction.question.createMany({ data: questionsToCreate });
       await transaction.questionOption.createMany({ data: optionsToCreate });
       await transaction.test.createMany({ data: testsToCreate });
@@ -747,7 +912,8 @@ async function main() {
     }, { maxWait: 10000, timeout: 90000 });
 
     console.log(
-      `Published ${plansToCreate.length} starter tests and ${chapterPreviewsToCreate.length} chapter preview tests.`,
+      `Published ${plansToCreate.length} starter tests and ` +
+      `${chapterPreviewsToCreate.length + existingQuestionPreviewsToCreate.length} chapter preview tests.`,
     );
   } finally {
     await prisma.$disconnect();

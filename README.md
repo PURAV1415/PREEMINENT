@@ -68,7 +68,7 @@ The repository is configured for a single Vercel deployment:
 
 ### Add Starter Practice Tests
 
-The starter-test seeder adds the two existing free, 15-question practice tests and one-question chapter previews for each available topic in the supplied JEE Main Class 12 and MHT-CET Class 11 lists. Previews are separate, subject-filterable tests with saved chapter links and correct exam marking. They are explicitly short previews, not the complete 50-question-per-difficulty chapter tests. The seeder does not delete existing tests or questions. Preview production changes first, then apply them:
+The starter-test seeder adds the two existing free, 15-question practice tests, one-question chapter previews for topics in the supplied JEE Main Class 12 and MHT-CET Class 11 lists, and previews from existing published, chapter-linked JEE questions. If a chapter/difficulty group already has 50 published JEE questions, it creates a complete 50-question test for that group; smaller groups are clearly labeled previews. Tests are separate and subject-filterable. The seeder does not delete existing tests or questions. Preview production changes first, then apply them:
 
 ```powershell
 railway run --service MySQL --environment production --no-local -- npm run seed:starter-tests --workspace server -- --dry-run
