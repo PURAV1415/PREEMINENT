@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readJson } from "./api";
+import { getExamLabel, normalizeExamCode } from "./exams";
 
 describe("PREEMINENT client", () => {
   it("has a valid test harness", () => {
@@ -71,5 +72,13 @@ describe("PREEMINENT client", () => {
     expect(subjects.map((s) => s.name)).toEqual(["Physics", "Chemistry", "Mathematics", "Mock Test"]);
     expect(subjects[0].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&subject=Physics");
     expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&type=mock");
+  });
+
+  it("keeps JEE Main and JEE Advanced as distinct exam filters", () => {
+    expect(normalizeExamCode("JEE")).toBe("JEE_MAIN");
+    expect(normalizeExamCode("JEE_MAIN")).toBe("JEE_MAIN");
+    expect(normalizeExamCode("JEE_ADVANCED")).toBe("JEE_ADVANCED");
+    expect(normalizeExamCode("JEE_MAIN")).not.toBe(normalizeExamCode("JEE_ADVANCED"));
+    expect(getExamLabel("JEE_ADVANCED")).toBe("JEE Advanced");
   });
 });

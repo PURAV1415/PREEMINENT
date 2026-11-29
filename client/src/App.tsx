@@ -4,6 +4,7 @@ import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
+import { getExamLabel, normalizeExamCode } from "./exams";
 
 const QpSetterPage = lazy(() => import("./pages/QpSetterPage"));
 
@@ -394,7 +395,8 @@ function DifficultySelectionPage() {
   const examParam = searchParams.get("exam") || "JEE";
 
   const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
-  const displayExam = examParam.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE";
+  const chooseJeeExam = normalizeExamCode(examParam) === "JEE_MAIN" && examParam.toUpperCase() === "JEE";
+  const displayExam = chooseJeeExam ? "JEE" : getExamLabel(examParam);
 
   return (
     <div className="subject-selection-container">
@@ -407,40 +409,62 @@ function DifficultySelectionPage() {
         </Link>
       </div>
 
-      <div className="subject-cards-grid difficulty-cards-grid">
-        {DIFFICULTY_LEVELS.map((level) => {
-          const Icon = level.icon;
-          const targetPath =
-            level.key === "MOCK"
-              ? `/series?class=${classParam}&exam=${examParam}&type=mock`
-              : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`;
-          const ariaLabel =
-            level.key === "MOCK"
-              ? `${level.name} tests for ${displayClass} ${displayExam}`
-              : `${level.name} difficulty for ${displayClass} ${displayExam}`;
-          return (
+      {chooseJeeExam ? (
+        <div className="subject-cards-grid difficulty-cards-grid">
+          {[
+            { code: "JEE_MAIN", name: "JEE Main", tagline: "Build speed and accuracy for JEE Main." },
+            { code: "JEE_ADVANCED", name: "JEE Advanced", tagline: "Practice deeper, multi-step problem solving." },
+          ].map((exam) => (
             <Link
-              to={targetPath}
-              key={level.key}
+              to={`/difficulty?class=${classParam}&exam=${exam.code}`}
+              key={exam.code}
               className="class-glow-card subject-glow-card"
-              aria-label={ariaLabel}
+              aria-label={`${exam.name} for ${displayClass}`}
             >
-              <div className="card-burst-accents left-burst" aria-hidden="true">
-                <span className="burst-dash" />
-                <span className="burst-dash" />
-                <span className="burst-dash" />
-              </div>
               <div className="card-inner-glow" />
-              <div className="subject-card-icon-wrap">
-                <Icon size={48} strokeWidth={2.2} />
-              </div>
-              <h2 className="subject-card-title">{level.name}</h2>
-              <div className="subject-pill-badge">{displayClass} {displayExam}</div>
-              <p className="subject-card-tagline">{level.tagline}</p>
+              <div className="subject-card-icon-wrap"><GraduationCap size={48} strokeWidth={2.2} /></div>
+              <h2 className="subject-card-title">{exam.name}</h2>
+              <div className="subject-pill-badge">{displayClass}</div>
+              <p className="subject-card-tagline">{exam.tagline}</p>
             </Link>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="subject-cards-grid difficulty-cards-grid">
+          {DIFFICULTY_LEVELS.map((level) => {
+            const Icon = level.icon;
+            const targetPath =
+              level.key === "MOCK"
+                ? `/series?class=${classParam}&exam=${examParam}&type=mock`
+                : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`;
+            const ariaLabel =
+              level.key === "MOCK"
+                ? `${level.name} tests for ${displayClass} ${displayExam}`
+                : `${level.name} difficulty for ${displayClass} ${displayExam}`;
+            return (
+              <Link
+                to={targetPath}
+                key={level.key}
+                className="class-glow-card subject-glow-card"
+                aria-label={ariaLabel}
+              >
+                <div className="card-burst-accents left-burst" aria-hidden="true">
+                  <span className="burst-dash" />
+                  <span className="burst-dash" />
+                  <span className="burst-dash" />
+                </div>
+                <div className="card-inner-glow" />
+                <div className="subject-card-icon-wrap">
+                  <Icon size={48} strokeWidth={2.2} />
+                </div>
+                <h2 className="subject-card-title">{level.name}</h2>
+                <div className="subject-pill-badge">{displayClass} {displayExam}</div>
+                <p className="subject-card-tagline">{level.tagline}</p>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -453,7 +477,7 @@ function SubjectSelectionPage() {
   const difficultyParam = searchParams.get("difficulty") || "";
 
   const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
-  const displayExam = examParam.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE";
+  const displayExam = getExamLabel(examParam);
   const displayDifficulty = difficultyParam
     ? difficultyParam.charAt(0).toUpperCase() + difficultyParam.slice(1).toLowerCase()
     : "";
@@ -567,11 +591,7 @@ function SeriesPage() {
       if (t.academicClass !== classFilter && !tc.includes(c)) return false;
     }
     if (examFilter) {
-      const ef = examFilter.toLowerCase().replace(/[-_]/g, "");
-      const te = (t.exam || "").toLowerCase().replace(/[-_]/g, "");
-      const matchExam = te.includes(ef) || ef.includes(te) ||
-        (ef.includes("jee") && te.includes("jee"));
-      if (!matchExam) return false;
+      if (normalizeExamCode(t.exam) !== normalizeExamCode(examFilter)) return false;
     }
     if (difficultyFilter) {
       const testDiff = (t.difficulty || "MODERATE").toUpperCase();
@@ -603,7 +623,7 @@ function SeriesPage() {
 
   const hasFilter = Boolean(classFilter || examFilter || difficultyFilter || subjectFilter || typeFilter);
   const displayClassLabel = classFilter ? (classFilter === "CLASS_12" ? "12th" : "11th") : "";
-  const displayExamLabel = examFilter ? (examFilter.toUpperCase().includes("MHT") ? "MHT-CET" : "JEE") : "";
+  const displayExamLabel = examFilter ? getExamLabel(examFilter) : "";
   const displayDifficultyLabel = difficultyFilter
     ? difficultyFilter.charAt(0).toUpperCase() + difficultyFilter.slice(1).toLowerCase()
     : "";
