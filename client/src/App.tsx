@@ -1170,7 +1170,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           )}
           {mode === "register" && <>
             <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
-            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
+            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE</option><option value="MHT_CET">MHT-CET</option></select></label></div>
           </>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button auth-submit" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16} /></button>
