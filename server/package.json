@@ -12,7 +12,8 @@
     "prisma:db:push": "prisma db push --schema ../prisma/schema.prisma",
     "prisma:generate:local": "prisma generate --schema ../prisma/schema.prisma",
     "prisma:db:push:local": "prisma db push --schema ../prisma/schema.prisma",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "seed:starter-tests": "tsx src/seedStarterTests.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.1",

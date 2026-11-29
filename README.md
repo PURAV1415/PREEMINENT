@@ -65,3 +65,14 @@ The repository is configured for a single Vercel deployment:
    npm run db:seed
    ```
 5. Deploy the project. Vercel builds the React app from `client/` and serves Express from `api/index.ts` under `/api`.
+
+### Add Starter Practice Tests
+
+The starter-test seeder adds two free, 15-question practice tests based on the supplied JEE Main Class 12 and MHT-CET Class 11 topic lists. It is additive and does not update or delete existing tests or questions. Preview the production changes first, then apply them:
+
+```powershell
+railway run --service MySQL --environment production --no-local -- npm run seed:starter-tests --workspace server -- --dry-run
+railway run --service MySQL --environment production --no-local -- npm run seed:starter-tests --workspace server -- --apply
+```
+
+The seeder only permits writes when run through the linked Railway production MySQL service.
