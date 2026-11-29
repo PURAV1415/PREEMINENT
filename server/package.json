@@ -13,7 +13,8 @@
     "prisma:generate:local": "prisma generate --schema ../prisma/schema.prisma",
     "prisma:db:push:local": "prisma db push --schema ../prisma/schema.prisma",
     "seed": "tsx src/seed.ts",
-    "seed:starter-tests": "tsx src/seedStarterTests.ts"
+    "seed:starter-tests": "tsx src/seedStarterTests.ts",
+    "seed:jee-chapter-bank": "tsx src/seedJeeChapterBank.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.1",

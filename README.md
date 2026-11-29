@@ -76,3 +76,12 @@ railway run --service MySQL --environment production --no-local -- npm run seed:
 ```
 
 The seeder only permits writes when run through the linked Railway production MySQL service.
+
+### Publish Complete JEE Chapter Tests
+
+The JEE question bank is maintained by subject in `server/src/questionBanks/`. The importer validates answers, option structure, unique IDs, and exact group size. It publishes only chapter/difficulty groups containing exactly 50 questions; incomplete groups are reported and skipped. Run a dry-run before applying:
+
+```powershell
+railway run --service MySQL --environment production --no-local -- npm run seed:jee-chapter-bank --workspace server -- --dry-run
+railway run --service MySQL --environment production --no-local -- npm run seed:jee-chapter-bank --workspace server -- --apply
+```
