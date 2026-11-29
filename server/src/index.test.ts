@@ -42,6 +42,22 @@ describe("PREEMINENT Backend API", () => {
     expect(json.databaseConnected).toBe(true);
   });
 
+  it.each(["https://preeminentedu.in", "https://www.preeminentedu.in"])(
+    "allows browser API requests from %s",
+    async (origin) => {
+      const res = await fetch(`${baseUrl}/api/tests`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: origin,
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "content-type",
+        },
+      });
+      expect(res.status).toBe(204);
+      expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+    },
+  );
+
   it("lists published tests on /api/tests", async () => {
     const res = await fetch(`${baseUrl}/api/tests`);
     expect(res.status).toBe(200);

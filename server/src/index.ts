@@ -34,9 +34,12 @@ export const prisma = new PrismaClient();
 export const app = express();
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(helmet());
 const allowedOrigins = new Set([
   env.CLIENT_URL,
+  "https://preeminentedu.in",
+  "https://www.preeminentedu.in",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
