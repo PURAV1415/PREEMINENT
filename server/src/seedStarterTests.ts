@@ -551,7 +551,7 @@ async function main() {
             name: test.name,
             description: test.description,
             instructions:
-              "15 original practice MCQs: 4 marks for a correct answer and 1 mark deducted for an incorrect answer. This is a starter practice set based on the supplied topic list, not an official exam paper.",
+              "15 practice MCQs. +4 correct, -1 incorrect. Practice only; not an official exam paper.",
             exam: test.exam,
             academicClass: test.academicClass,
             difficulty: "BASIC",
