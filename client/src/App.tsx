@@ -564,6 +564,7 @@ function SeriesPage() {
     description?: string | null;
     difficulty?: string;
     type?: string;
+    subscriptionRequired: boolean;
     durationMinutes: number;
     subject?: { id: string; name: string } | null;
     _count: { questions: number };
@@ -688,8 +689,14 @@ function SeriesPage() {
               <span className="series-tag">
                 {test.exam.replaceAll("_", " ")} · {(test.difficulty || "MODERATE").charAt(0) + (test.difficulty || "MODERATE").slice(1).toLowerCase()}
               </span>
+              {test.subscriptionRequired && <span className="series-tag">Premium required</span>}
               <h2>{test.name}</h2>
               {test.description && <p>{test.description}</p>}
+              {test.subscriptionRequired && (
+                <p>
+                  Requires an active subscription. <Link className="text-link" to="/pricing">View Premium plan</Link>
+                </p>
+              )}
               <p>
                 {test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}
               </p>

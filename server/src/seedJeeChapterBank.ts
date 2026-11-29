@@ -181,6 +181,7 @@ function testIdentity(group: ChapterGroup, subjectId: string, chapterId: string)
     name: `${examLabel} ${classLabel} - ${group.subject}: ${group.chapter} (${group.difficulty} Chapter Test)`,
     description: `Complete 50-question ${group.chapter} test at ${group.difficulty.toLowerCase()} difficulty.`,
     instructions: "50 questions. Marking is determined by the individual questions.",
+    subscriptionRequired: true,
   };
 }
 
@@ -234,6 +235,7 @@ async function main() {
       test: ReturnType<typeof testIdentity>;
       existingQuestions: Set<string>;
       testExists: boolean;
+      requiresSubscriptionUpdate: boolean;
     }[] = [];
 
     const subjects = new Map<string, { id: string; isNew: boolean }>();
@@ -287,6 +289,7 @@ async function main() {
           _count: { select: { questions: true } },
         },
       });
+      let requiresSubscriptionUpdate = false;
       if (existingTest) {
         const linkedIds = new Set(existingTest.questions.map((item) => item.questionId));
         const complete =
@@ -301,6 +304,7 @@ async function main() {
           existingTest._count.questions === 50 &&
           group.questions.every((question) => linkedIds.has(question.id));
         if (!complete) throw new Error(`Existing test ${test.id} conflicts with the authored bank; nothing was changed.`);
+        requiresSubscriptionUpdate = existingTest.subscriptionRequired !== test.subscriptionRequired;
       }
 
       planned.push({
@@ -312,6 +316,7 @@ async function main() {
         test,
         existingQuestions: new Set(existingQuestions.map((question) => question.id)),
         testExists: existingTest !== null,
+        requiresSubscriptionUpdate,
       });
     }
 
@@ -322,23 +327,24 @@ async function main() {
     );
     const newSubjects = new Set(planned.filter((item) => item.newSubject).map((item) => item.subjectId)).size;
     const newChapters = new Set(planned.filter((item) => item.newChapter).map((item) => item.chapterId)).size;
+    const subscriptionUpdates = planned.filter((item) => item.requiresSubscriptionUpdate).length;
     console.log(
       `Validated ${groups.length} chapter/difficulty groups: ${completeGroups.length} complete, ` +
       `${incompleteGroups.length} incomplete. Pending publication: ${newTests} tests, ${newQuestions} questions, ` +
-      `${newSubjects} subjects, ${newChapters} chapters.`,
+      `${newSubjects} subjects, ${newChapters} chapters, ${subscriptionUpdates} subscription updates.`,
     );
     if (!args.has("--apply")) {
-      console.log("Dry run only. Re-run with --apply to publish complete groups.");
+      console.log("Dry run only. Re-run with --apply to publish complete groups and update subscription access.");
       return;
     }
-    if (newTests === 0 && newQuestions === 0 && newSubjects === 0 && newChapters === 0) {
+    if (newTests === 0 && newQuestions === 0 && newSubjects === 0 && newChapters === 0 && subscriptionUpdates === 0) {
       console.log("All complete chapter groups are already published; no database changes were needed.");
       return;
     }
 
     for (const item of planned) {
       const missingQuestions = item.group.questions.filter((question) => !item.existingQuestions.has(question.id));
-      if (item.testExists && missingQuestions.length === 0) continue;
+      if (item.testExists && missingQuestions.length === 0 && !item.requiresSubscriptionUpdate) continue;
 
       await prisma.$transaction(async (transaction) => {
         const subject = await transaction.subject.upsert({
@@ -408,7 +414,7 @@ async function main() {
               status: "PUBLISHED",
               durationMinutes: 100,
               maxAttempts: 5,
-              subscriptionRequired: false,
+              subscriptionRequired: item.test.subscriptionRequired,
               subjectId: item.subjectId,
               questions: {
                 create: item.group.questions.map((question, index) => ({
@@ -418,10 +424,15 @@ async function main() {
               },
             },
           });
+        } else if (item.requiresSubscriptionUpdate) {
+          await transaction.test.update({
+            where: { id: item.test.id },
+            data: { subscriptionRequired: item.test.subscriptionRequired },
+          });
         }
       }, { maxWait: 10000, timeout: 90000 });
 
-      console.log(`Published: ${item.test.name}`);
+      console.log(`${item.testExists ? "Updated subscription access for" : "Published"}: ${item.test.name}`);
     }
   } finally {
     await prisma.$disconnect();
