@@ -504,6 +504,11 @@ async function main() {
     }
 
     await prisma.$transaction(async (transaction) => {
+      const questionsToCreate = [];
+      const optionsToCreate = [];
+      const testsToCreate = [];
+      const testQuestionsToCreate = [];
+
       for (const test of plansToCreate) {
         const subjectIds = new Map<SubjectName, string>();
         for (const subjectName of subjectNames) {
@@ -516,61 +521,61 @@ async function main() {
           subjectIds.set(subjectName, subject.id);
         }
 
-        for (const question of test.questions) {
+        for (const [index, question] of test.questions.entries()) {
           const subjectId = subjectIds.get(question.subject);
           if (!subjectId) throw new Error(`Missing subject ID for ${question.subject}.`);
 
-          await transaction.question.create({
-            data: {
-              id: question.id,
-              text: question.text,
-              type: "MCQ",
-              exam: test.exam,
-              academicClass: test.academicClass,
-              difficulty: "BASIC",
-              status: "PUBLISHED",
-              correctAnswer: question.correctAnswer,
-              explanation: question.explanation,
-              marks: 4,
-              negativeMarks: 1,
-              subjectId,
-              createdById: admin.id,
-              options: {
-                create: question.options.map((text, index) => ({
-                  label: "ABCD"[index],
-                  text,
-                })),
-              },
-            },
-          });
-        }
-
-        await transaction.test.create({
-          data: {
-            id: test.id,
-            name: test.name,
-            description: test.description,
-            instructions:
-              "15 practice MCQs. +4 correct, -1 incorrect. Practice only; not an official exam paper.",
+          questionsToCreate.push({
+            id: question.id,
+            text: question.text,
+            type: "MCQ",
             exam: test.exam,
             academicClass: test.academicClass,
             difficulty: "BASIC",
-            type: "PRACTICE",
             status: "PUBLISHED",
-            durationMinutes: 45,
-            maxAttempts: 5,
-            subscriptionRequired: false,
-            questions: {
-              create: test.questions.map((question, index) => ({
-                position: index + 1,
-                question: { connect: { id: question.id } },
-              })),
-            },
-          },
+            correctAnswer: question.correctAnswer,
+            explanation: question.explanation,
+            marks: 4,
+            negativeMarks: 1,
+            subjectId,
+            createdById: admin.id,
+          });
+          optionsToCreate.push(
+            ...question.options.map((text, optionIndex) => ({
+              questionId: question.id,
+              label: "ABCD"[optionIndex],
+              text,
+            })),
+          );
+          testQuestionsToCreate.push({
+            testId: test.id,
+            questionId: question.id,
+            position: index + 1,
+          });
+        }
+
+        testsToCreate.push({
+          id: test.id,
+          name: test.name,
+          description: test.description,
+          instructions:
+            "15 practice MCQs. +4 correct, -1 incorrect. Practice only; not an official exam paper.",
+          exam: test.exam,
+          academicClass: test.academicClass,
+          difficulty: "BASIC",
+          type: "PRACTICE",
+          status: "PUBLISHED",
+          durationMinutes: 45,
+          maxAttempts: 5,
+          subscriptionRequired: false,
         });
-        console.log(`Published: ${test.name}`);
       }
-    }, { maxWait: 10000, timeout: 30000 });
+
+      await transaction.question.createMany({ data: questionsToCreate });
+      await transaction.questionOption.createMany({ data: optionsToCreate });
+      await transaction.test.createMany({ data: testsToCreate });
+      await transaction.testQuestion.createMany({ data: testQuestionsToCreate });
+    }, { maxWait: 10000, timeout: 90000 });
 
     console.log(`Published ${newTestCount} starter tests with ${newQuestionCount} questions.`);
   } finally {
