@@ -4,6 +4,7 @@ import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
+import SyllabusPage from "./pages/SyllabusPage";
 
 const QpSetterPage = lazy(() => import("./pages/QpSetterPage"));
 
@@ -207,6 +208,7 @@ export function App() {
       <Route path="/difficulty" element={<PageShell title="Difficulty Level"><DifficultySelectionPage /></PageShell>} />
       <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
       <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
+      <Route path="/syllabus" element={<PageShell title="Syllabus Tracker"><SyllabusPage /></PageShell>} />
       <Route path="/test/:id" element={<TestPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
@@ -242,6 +244,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         </button>
         <nav className={menuOpen ? "main-nav open" : "main-nav"}>
           <a href="#series">Test Series</a>
+          <Link to="/syllabus">Syllabus</Link>
           <a href="#approach">Our approach</a>
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
@@ -321,6 +324,7 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
         <nav className="main-nav">
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
+          <Link to="/syllabus">Syllabus</Link>
           <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
