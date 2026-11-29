@@ -20,6 +20,16 @@ type StarterTest = {
   questions: StarterQuestion[];
 };
 
+type ChapterPreviewPlan = {
+  id: string;
+  questionId: string;
+  name: string;
+  description: string;
+  instructions: string;
+  test: StarterTest;
+  question: StarterQuestion;
+};
+
 function mcq(
   subject: SubjectName,
   topic: string,
@@ -196,7 +206,7 @@ const starterTests: StarterTest[] = [
       {
         ...mcq(
           "Mathematics",
-          "Three-Dimensional Geometry and Probability",
+          "Probability",
           "A fair six-sided die is rolled once. What is the probability of getting a number greater than 4?",
           ["1/6", "1/3", "1/2", "2/3"],
           "B",
@@ -419,6 +429,35 @@ function questionIdsFor(test: StarterTest) {
   return test.questions.map((question) => question.id);
 }
 
+function chapterPreviewPlan(test: StarterTest, question: StarterQuestion): ChapterPreviewPlan {
+  const examLabel = test.exam === "JEE_MAIN" ? "JEE Main" : "MHT-CET";
+  const classLabel = test.academicClass === "CLASS_12" ? "Class 12" : "Class 11";
+  const id = `chapter-preview-${test.id}-${question.id.slice(-3)}`;
+  const instructions =
+    test.exam === "MHT_CET"
+      ? question.subject === "Mathematics"
+        ? "One-question chapter preview. +2 for correct answers; no negative marking."
+        : "One-question chapter preview. +1 for correct answers; no negative marking."
+      : "One-question chapter preview. +4 for a correct answer and -1 for an incorrect answer.";
+
+  return {
+    id,
+    questionId: `${id}-q`,
+    name: `${examLabel} ${classLabel} - ${question.subject}: ${question.topic} (Chapter Preview)`,
+    description: `One-question ${question.topic} preview. Full 50-question tests for each difficulty are still in progress.`,
+    instructions,
+    test,
+    question,
+  };
+}
+
+function scoringFor(test: StarterTest, question: StarterQuestion) {
+  return {
+    marks: test.exam === "MHT_CET" ? (question.subject === "Mathematics" ? 2 : 1) : 4,
+    negativeMarks: test.exam === "MHT_CET" ? 0 : 1,
+  };
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
   if ([...args].some((arg) => arg !== "--apply" && arg !== "--dry-run")) {
@@ -455,6 +494,7 @@ async function main() {
     if (!admin) throw new Error("No active admin account is available to own the starter questions.");
 
     const plansToCreate: StarterTest[] = [];
+    const chapterPreviewsToCreate: ChapterPreviewPlan[] = [];
     for (const test of starterTests) {
       const existing = await prisma.test.findUnique({
         where: { id: test.id },
@@ -490,16 +530,65 @@ async function main() {
       plansToCreate.push(test);
     }
 
-    const newTestCount = plansToCreate.length;
-    const newQuestionCount = plansToCreate.reduce((total, test) => total + test.questions.length, 0);
-    console.log(`Target: Railway production MySQL. New records: ${newTestCount} tests, ${newQuestionCount} questions.`);
+    for (const test of starterTests) {
+      for (const question of test.questions) {
+        const preview = chapterPreviewPlan(test, question);
+        const existing = await prisma.test.findUnique({
+          where: { id: preview.id },
+          include: {
+            subject: true,
+            questions: { include: { question: { include: { chapter: true, subject: true } } } },
+            _count: { select: { questions: true } },
+          },
+        });
+
+        if (existing) {
+          const linkedQuestion = existing.questions[0]?.question;
+          const complete =
+            existing.name === preview.name &&
+            existing.description === preview.description &&
+            existing.instructions === preview.instructions &&
+            existing.status === "PUBLISHED" &&
+            existing.exam === test.exam &&
+            existing.academicClass === test.academicClass &&
+            existing.difficulty === "BASIC" &&
+            existing.subject?.name === question.subject &&
+            existing._count.questions === 1 &&
+            existing.questions[0]?.questionId === preview.questionId &&
+            linkedQuestion?.chapter?.name === question.topic &&
+            linkedQuestion.subject.name === question.subject &&
+            linkedQuestion.exam === test.exam &&
+            linkedQuestion.academicClass === test.academicClass;
+          if (!complete) {
+            throw new Error(`Existing chapter preview ${preview.id} does not match the expected content; nothing was changed.`);
+          }
+          console.log(`Already present: ${preview.name}`);
+          continue;
+        }
+
+        const questionCollision = await prisma.question.findUnique({
+          where: { id: preview.questionId },
+          select: { id: true },
+        });
+        if (questionCollision) {
+          throw new Error(`Question ID collision found for ${preview.id}; nothing was changed.`);
+        }
+        chapterPreviewsToCreate.push(preview);
+      }
+    }
+
+    const newStarterQuestionCount = plansToCreate.reduce((total, test) => total + test.questions.length, 0);
+    console.log(
+      `Target: Railway production MySQL. New records: ${plansToCreate.length} starter tests, ` +
+      `${newStarterQuestionCount} starter questions, ${chapterPreviewsToCreate.length} chapter preview tests.`,
+    );
 
     if (!isApply) {
-      console.log("Dry run only. Re-run with --apply to publish the missing starter tests.");
+      console.log("Dry run only. Re-run with --apply to publish the missing starter tests and chapter previews.");
       return;
     }
-    if (plansToCreate.length === 0) {
-      console.log("All starter tests are already present; no database changes were needed.");
+    if (plansToCreate.length === 0 && chapterPreviewsToCreate.length === 0) {
+      console.log("All starter tests and chapter previews are already present; no database changes were needed.");
       return;
     }
 
@@ -524,6 +613,13 @@ async function main() {
         for (const [index, question] of test.questions.entries()) {
           const subjectId = subjectIds.get(question.subject);
           if (!subjectId) throw new Error(`Missing subject ID for ${question.subject}.`);
+          const chapter = await transaction.chapter.upsert({
+            where: { name_subjectId: { name: question.topic, subjectId } },
+            update: {},
+            create: { name: question.topic, subjectId },
+            select: { id: true },
+          });
+          const { marks, negativeMarks } = scoringFor(test, question);
 
           questionsToCreate.push({
             id: question.id,
@@ -531,13 +627,14 @@ async function main() {
             type: "MCQ",
             exam: test.exam,
             academicClass: test.academicClass,
-            difficulty: "BASIC",
+            difficulty: "EASY",
             status: "PUBLISHED",
             correctAnswer: question.correctAnswer,
             explanation: question.explanation,
-            marks: 4,
-            negativeMarks: 1,
+            marks,
+            negativeMarks,
             subjectId,
+            chapterId: chapter.id,
             createdById: admin.id,
           });
           optionsToCreate.push(
@@ -558,8 +655,9 @@ async function main() {
           id: test.id,
           name: test.name,
           description: test.description,
-          instructions:
-            "15 practice MCQs. +4 correct, -1 incorrect. Practice only; not an official exam paper.",
+          instructions: test.exam === "MHT_CET"
+            ? "15 practice MCQs. Physics/Chemistry: +1 each; Mathematics: +2 each. No negative marking."
+            : "15 practice MCQs. +4 correct, -1 incorrect. Practice only; not an official exam paper.",
           exam: test.exam,
           academicClass: test.academicClass,
           difficulty: "BASIC",
@@ -575,9 +673,92 @@ async function main() {
       await transaction.questionOption.createMany({ data: optionsToCreate });
       await transaction.test.createMany({ data: testsToCreate });
       await transaction.testQuestion.createMany({ data: testQuestionsToCreate });
+
+      for (const preview of chapterPreviewsToCreate) {
+        const source = await transaction.question.findUnique({
+          where: { id: preview.question.id },
+          include: {
+            subject: true,
+            options: { orderBy: { label: "asc" } },
+          },
+        });
+        if (!source) throw new Error(`Source question ${preview.question.id} is missing.`);
+        if (
+          source.exam !== preview.test.exam ||
+          source.academicClass !== preview.test.academicClass ||
+          source.subject.name !== preview.question.subject ||
+          source.options.length !== 4 ||
+          typeof source.correctAnswer !== "string" ||
+          !source.options.some((option) => option.label === source.correctAnswer)
+        ) {
+          throw new Error(`Source question ${preview.question.id} does not match the preview specification.`);
+        }
+
+        const subject = await transaction.subject.upsert({
+          where: { name_exam: { name: preview.question.subject, exam: preview.test.exam } },
+          update: {},
+          create: { name: preview.question.subject, exam: preview.test.exam },
+          select: { id: true },
+        });
+        const chapter = await transaction.chapter.upsert({
+          where: { name_subjectId: { name: preview.question.topic, subjectId: subject.id } },
+          update: {},
+          create: { name: preview.question.topic, subjectId: subject.id },
+          select: { id: true },
+        });
+        const { marks, negativeMarks } = scoringFor(preview.test, preview.question);
+
+        await transaction.question.create({
+          data: {
+            id: preview.questionId,
+            text: source.text,
+            type: source.type,
+            exam: preview.test.exam,
+            academicClass: preview.test.academicClass,
+            difficulty: "EASY",
+            status: "PUBLISHED",
+            correctAnswer: source.correctAnswer,
+            explanation: source.explanation,
+            marks,
+            negativeMarks,
+            subjectId: subject.id,
+            chapterId: chapter.id,
+            createdById: admin.id,
+            options: {
+              create: source.options.map((option) => ({
+                label: option.label,
+                text: option.text,
+              })),
+            },
+          },
+        });
+
+        await transaction.test.create({
+          data: {
+            id: preview.id,
+            name: preview.name,
+            description: preview.description,
+            instructions: preview.instructions,
+            exam: preview.test.exam,
+            academicClass: preview.test.academicClass,
+            difficulty: "BASIC",
+            type: "PRACTICE",
+            status: "PUBLISHED",
+            durationMinutes: 5,
+            maxAttempts: 5,
+            subscriptionRequired: false,
+            subjectId: subject.id,
+            questions: {
+              create: { questionId: preview.questionId, position: 1 },
+            },
+          },
+        });
+      }
     }, { maxWait: 10000, timeout: 90000 });
 
-    console.log(`Published ${newTestCount} starter tests with ${newQuestionCount} questions.`);
+    console.log(
+      `Published ${plansToCreate.length} starter tests and ${chapterPreviewsToCreate.length} chapter preview tests.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

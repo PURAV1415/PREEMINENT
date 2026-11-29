@@ -561,6 +561,7 @@ function SeriesPage() {
     name: string;
     exam: string;
     academicClass: string;
+    description?: string | null;
     difficulty?: string;
     type?: string;
     durationMinutes: number;
@@ -688,6 +689,7 @@ function SeriesPage() {
                 {test.exam.replaceAll("_", " ")} · {(test.difficulty || "MODERATE").charAt(0) + (test.difficulty || "MODERATE").slice(1).toLowerCase()}
               </span>
               <h2>{test.name}</h2>
+              {test.description && <p>{test.description}</p>}
               <p>
                 {test.academicClass.replace("_", " ")} · {test.durationMinutes} minutes · {_count(test)}
               </p>
@@ -703,7 +705,7 @@ function SeriesPage() {
 }
 
 function _count(test: { _count: { questions: number } }) {
-  return `${test._count.questions} questions`;
+  return `${test._count.questions} ${test._count.questions === 1 ? "question" : "questions"}`;
 }
 
 type TestQuestion = {
