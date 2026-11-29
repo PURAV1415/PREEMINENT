@@ -597,60 +597,43 @@ async function main() {
       const optionsToCreate = [];
       const testsToCreate = [];
       const testQuestionsToCreate = [];
+      const examCodes = [...new Set(starterTests.map((test) => test.exam))];
+      const subjectIds = new Map<string, string>();
+      const chapterSpecs = new Map<string, { name: string; subjectId: string }>();
 
-      for (const test of plansToCreate) {
-        const subjectIds = new Map<SubjectName, string>();
+      for (const exam of examCodes) {
         for (const subjectName of subjectNames) {
           const subject = await transaction.subject.upsert({
-            where: { name_exam: { name: subjectName, exam: test.exam } },
+            where: { name_exam: { name: subjectName, exam } },
             update: {},
-            create: { name: subjectName, exam: test.exam },
+            create: { name: subjectName, exam },
             select: { id: true },
           });
-          subjectIds.set(subjectName, subject.id);
+          subjectIds.set(`${exam}:${subjectName}`, subject.id);
         }
+      }
 
+      for (const test of starterTests) {
         for (const [index, question] of test.questions.entries()) {
-          const subjectId = subjectIds.get(question.subject);
+          const subjectId = subjectIds.get(`${test.exam}:${question.subject}`);
           if (!subjectId) throw new Error(`Missing subject ID for ${question.subject}.`);
-          const chapter = await transaction.chapter.upsert({
-            where: { name_subjectId: { name: question.topic, subjectId } },
-            update: {},
-            create: { name: question.topic, subjectId },
-            select: { id: true },
-          });
-          const { marks, negativeMarks } = scoringFor(test, question);
-
-          questionsToCreate.push({
-            id: question.id,
-            text: question.text,
-            type: "MCQ",
-            exam: test.exam,
-            academicClass: test.academicClass,
-            difficulty: "EASY",
-            status: "PUBLISHED",
-            correctAnswer: question.correctAnswer,
-            explanation: question.explanation,
-            marks,
-            negativeMarks,
-            subjectId,
-            chapterId: chapter.id,
-            createdById: admin.id,
-          });
-          optionsToCreate.push(
-            ...question.options.map((text, optionIndex) => ({
-              questionId: question.id,
-              label: "ABCD"[optionIndex],
-              text,
-            })),
-          );
-          testQuestionsToCreate.push({
-            testId: test.id,
-            questionId: question.id,
-            position: index + 1,
-          });
+          chapterSpecs.set(JSON.stringify([subjectId, question.topic]), { name: question.topic, subjectId });
         }
+      }
 
+      await transaction.chapter.createMany({
+        data: [...chapterSpecs.values()],
+        skipDuplicates: true,
+      });
+      const chapters = await transaction.chapter.findMany({
+        where: { subjectId: { in: [...subjectIds.values()] } },
+        select: { id: true, name: true, subjectId: true },
+      });
+      const chapterIds = new Map(
+        chapters.map((chapter) => [JSON.stringify([chapter.subjectId, chapter.name]), chapter.id]),
+      );
+
+      for (const test of plansToCreate) {
         testsToCreate.push({
           id: test.id,
           name: test.name,
@@ -667,93 +650,100 @@ async function main() {
           maxAttempts: 5,
           subscriptionRequired: false,
         });
+
+        for (const [index, question] of test.questions.entries()) {
+          const subjectId = subjectIds.get(`${test.exam}:${question.subject}`);
+          if (!subjectId) throw new Error(`Missing subject ID for ${question.subject}.`);
+          const chapterId = chapterIds.get(JSON.stringify([subjectId, question.topic]));
+          if (!chapterId) throw new Error(`Missing chapter ID for ${question.topic}.`);
+          const { marks, negativeMarks } = scoringFor(test, question);
+          questionsToCreate.push({
+            id: question.id,
+            text: question.text,
+            type: "MCQ",
+            exam: test.exam,
+            academicClass: test.academicClass,
+            difficulty: "EASY",
+            status: "PUBLISHED",
+            correctAnswer: question.correctAnswer,
+            explanation: question.explanation,
+            marks,
+            negativeMarks,
+            subjectId,
+            chapterId,
+            createdById: admin.id,
+          });
+          optionsToCreate.push(
+            ...question.options.map((text, optionIndex) => ({
+              questionId: question.id,
+              label: "ABCD"[optionIndex],
+              text,
+            })),
+          );
+          testQuestionsToCreate.push({
+            testId: test.id,
+            questionId: question.id,
+            position: index + 1,
+          });
+        }
+      }
+
+      for (const preview of chapterPreviewsToCreate) {
+        const subjectId = subjectIds.get(`${preview.test.exam}:${preview.question.subject}`);
+        if (!subjectId) throw new Error(`Missing subject ID for ${preview.question.subject}.`);
+        const chapterId = chapterIds.get(JSON.stringify([subjectId, preview.question.topic]));
+        if (!chapterId) throw new Error(`Missing chapter ID for ${preview.question.topic}.`);
+        const { marks, negativeMarks } = scoringFor(preview.test, preview.question);
+
+        questionsToCreate.push({
+          id: preview.questionId,
+          text: preview.question.text,
+          type: "MCQ",
+          exam: preview.test.exam,
+          academicClass: preview.test.academicClass,
+          difficulty: "EASY",
+          status: "PUBLISHED",
+          correctAnswer: preview.question.correctAnswer,
+          explanation: preview.question.explanation,
+          marks,
+          negativeMarks,
+          subjectId,
+          chapterId,
+          createdById: admin.id,
+        });
+        optionsToCreate.push(
+          ...preview.question.options.map((text, optionIndex) => ({
+            questionId: preview.questionId,
+            label: "ABCD"[optionIndex],
+            text,
+          })),
+        );
+        testsToCreate.push({
+          id: preview.id,
+          name: preview.name,
+          description: preview.description,
+          instructions: preview.instructions,
+          exam: preview.test.exam,
+          academicClass: preview.test.academicClass,
+          difficulty: "BASIC",
+          type: "PRACTICE",
+          status: "PUBLISHED",
+          durationMinutes: 5,
+          maxAttempts: 5,
+          subscriptionRequired: false,
+          subjectId,
+        });
+        testQuestionsToCreate.push({
+          testId: preview.id,
+          questionId: preview.questionId,
+          position: 1,
+        });
       }
 
       await transaction.question.createMany({ data: questionsToCreate });
       await transaction.questionOption.createMany({ data: optionsToCreate });
       await transaction.test.createMany({ data: testsToCreate });
       await transaction.testQuestion.createMany({ data: testQuestionsToCreate });
-
-      for (const preview of chapterPreviewsToCreate) {
-        const source = await transaction.question.findUnique({
-          where: { id: preview.question.id },
-          include: {
-            subject: true,
-            options: { orderBy: { label: "asc" } },
-          },
-        });
-        if (!source) throw new Error(`Source question ${preview.question.id} is missing.`);
-        if (
-          source.exam !== preview.test.exam ||
-          source.academicClass !== preview.test.academicClass ||
-          source.subject.name !== preview.question.subject ||
-          source.options.length !== 4 ||
-          typeof source.correctAnswer !== "string" ||
-          !source.options.some((option) => option.label === source.correctAnswer)
-        ) {
-          throw new Error(`Source question ${preview.question.id} does not match the preview specification.`);
-        }
-
-        const subject = await transaction.subject.upsert({
-          where: { name_exam: { name: preview.question.subject, exam: preview.test.exam } },
-          update: {},
-          create: { name: preview.question.subject, exam: preview.test.exam },
-          select: { id: true },
-        });
-        const chapter = await transaction.chapter.upsert({
-          where: { name_subjectId: { name: preview.question.topic, subjectId: subject.id } },
-          update: {},
-          create: { name: preview.question.topic, subjectId: subject.id },
-          select: { id: true },
-        });
-        const { marks, negativeMarks } = scoringFor(preview.test, preview.question);
-
-        await transaction.question.create({
-          data: {
-            id: preview.questionId,
-            text: source.text,
-            type: source.type,
-            exam: preview.test.exam,
-            academicClass: preview.test.academicClass,
-            difficulty: "EASY",
-            status: "PUBLISHED",
-            correctAnswer: source.correctAnswer,
-            explanation: source.explanation,
-            marks,
-            negativeMarks,
-            subjectId: subject.id,
-            chapterId: chapter.id,
-            createdById: admin.id,
-            options: {
-              create: source.options.map((option) => ({
-                label: option.label,
-                text: option.text,
-              })),
-            },
-          },
-        });
-
-        await transaction.test.create({
-          data: {
-            id: preview.id,
-            name: preview.name,
-            description: preview.description,
-            instructions: preview.instructions,
-            exam: preview.test.exam,
-            academicClass: preview.test.academicClass,
-            difficulty: "BASIC",
-            type: "PRACTICE",
-            status: "PUBLISHED",
-            durationMinutes: 5,
-            maxAttempts: 5,
-            subscriptionRequired: false,
-            subjectId: subject.id,
-            questions: {
-              create: { questionId: preview.questionId, position: 1 },
-            },
-          },
-        });
-      }
     }, { maxWait: 10000, timeout: 90000 });
 
     console.log(
