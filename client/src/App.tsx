@@ -1,5 +1,5 @@
 import { load } from "@cashfreepayments/cashfree-js";
-import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, Flame, FlaskConical, Gauge, GraduationCap, Home as HomeIcon, Layers, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
+import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, Dna, Flame, FlaskConical, Gauge, GraduationCap, Home as HomeIcon, Layers, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
 import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
@@ -12,8 +12,10 @@ const exams = ["JEE Main", "JEE Advanced", "MHT-CET", "NEET UG"];
 const tracks = [
   { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/difficulty?class=CLASS_11&exam=JEE" },
   { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/difficulty?class=CLASS_11&exam=MHT_CET" },
+  { title: "Class 11 — NEET UG", description: "Strengthen NCERT concepts for medical entrance.", icon: Dna, path: "/difficulty?class=CLASS_11&exam=NEET_UG" },
   { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3, path: "/difficulty?class=CLASS_12&exam=JEE" },
   { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck, path: "/difficulty?class=CLASS_12&exam=MHT_CET" },
+  { title: "Class 12 — NEET UG", description: "Master high-yield PCB questions for NEET.", icon: Dna, path: "/difficulty?class=CLASS_12&exam=NEET_UG" },
 ];
 
 export function BrandLogo() {
@@ -159,6 +161,52 @@ export function ChooseYourClass() {
           <div className="class-pill-badge">12th MHT-CET</div>
           <div className="class-card-icon">
             <ShieldCheck size={46} strokeWidth={2.2} />
+          </div>
+        </Link>
+
+        {/* Card 5: 11th NEET UG */}
+        <Link to="/difficulty?class=CLASS_11&exam=NEET_UG" className="class-glow-card" aria-label="Class 11th NEET UG">
+          <div className="card-burst-accents left-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">11</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">11th NEET UG</div>
+          <div className="class-card-icon">
+            <Dna size={46} strokeWidth={2.2} />
+          </div>
+        </Link>
+
+        {/* Card 6: 12th NEET UG */}
+        <Link to="/difficulty?class=CLASS_12&exam=NEET_UG" className="class-glow-card" aria-label="Class 12th NEET UG">
+          <div className="card-burst-accents right-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">12</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">12th NEET UG</div>
+          <div className="class-card-icon">
+            <Dna size={46} strokeWidth={2.2} />
           </div>
         </Link>
       </div>
@@ -483,6 +531,21 @@ function SubjectSelectionPage() {
     : "";
   const diffQuery = difficultyParam ? `&difficulty=${difficultyParam}` : "";
 
+  const isNeet = normalizeExamCode(examParam) === "NEET_UG";
+  const thirdSubject = isNeet
+    ? {
+        name: "Biology",
+        tagline: "Botany, Zoology & NCERT mastery",
+        icon: Dna,
+        path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Biology`,
+      }
+    : {
+        name: "Mathematics",
+        tagline: "Problem solving & speed practice",
+        icon: Calculator,
+        path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Mathematics`,
+      };
+
   const subjects = [
     {
       name: "Physics",
@@ -496,12 +559,7 @@ function SubjectSelectionPage() {
       icon: FlaskConical,
       path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Chemistry`,
     },
-    {
-      name: "Mathematics",
-      tagline: "Problem solving & speed practice",
-      icon: Calculator,
-      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Mathematics`,
-    },
+    thirdSubject,
     {
       name: "Mock Test",
       tagline: "Full-length timed exam simulation",
@@ -612,7 +670,6 @@ function SeriesPage() {
         const isMock =
           t.type?.toUpperCase() === "MOCK" ||
           t.type?.toUpperCase() === "FULL_LENGTH" ||
-          t.type?.toUpperCase() === "PRACTICE" ||
           t.name.toLowerCase().includes("mock") ||
           !t.subject;
         if (!isMock) return false;
@@ -1170,7 +1227,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           )}
           {mode === "register" && <>
             <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
-            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE</option><option value="MHT_CET">MHT-CET</option></select></label></div>
+            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
           </>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button auth-submit" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16} /></button>
