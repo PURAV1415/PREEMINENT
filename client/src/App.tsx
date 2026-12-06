@@ -654,8 +654,15 @@ function SeriesPage() {
       if (normalizeExamCode(t.exam) !== normalizeExamCode(examFilter)) return false;
     }
     if (difficultyFilter) {
-      const testDiff = (t.difficulty || "MODERATE").toUpperCase();
-      if (testDiff !== difficultyFilter.toUpperCase()) return false;
+      const normalizeDifficulty = (d: string) => {
+        const up = d.toUpperCase();
+        if (up === "MEDIUM") return "MODERATE";
+        if (up === "EASY") return "BASIC";
+        return up;
+      };
+      if (normalizeDifficulty(t.difficulty || "MODERATE") !== normalizeDifficulty(difficultyFilter)) {
+        return false;
+      }
     }
     if (subjectFilter) {
       const sf = subjectFilter.toLowerCase();
