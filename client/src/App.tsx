@@ -653,7 +653,7 @@ function SeriesPage() {
     if (examFilter) {
       if (normalizeExamCode(t.exam) !== normalizeExamCode(examFilter)) return false;
     }
-    if (difficultyFilter) {
+    if (difficultyFilter && typeFilter?.toLowerCase() === "mock") {
       const normalizeDifficulty = (d: string) => {
         const up = d.toUpperCase();
         if (up === "MEDIUM") return "MODERATE";
