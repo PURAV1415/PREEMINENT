@@ -222,61 +222,148 @@ async function main() {
       });
     }
 
-    // (c) 24 Mock Tests (4 exams x 2 classes x 3 difficulties, 50 mixed-subject questions each)
+    // (c) Chapter-level tests for Math and Physics banks not covered by the JEE chapter groups.
+    const newChapterGroups = new Map<string, QuestionBankItem[]>();
+    for (const q of newBanks) {
+      if (q.subject !== "Mathematics" && q.subject !== "Physics") continue;
+      const key = `${q.exam}|${q.academicClass}|${q.subject}|${q.chapter}|${q.difficulty}`;
+      const list = newChapterGroups.get(key) ?? [];
+      list.push(q);
+      newChapterGroups.set(key, list);
+    }
+    for (const items of newChapterGroups.values()) {
+      const first = items[0];
+      const subjectId = subjectMap.get(`${first.exam}:${first.subject}`)!;
+      const chapterId = chapterMap.get(`${first.exam}:${first.subject}::${first.chapter}`)!;
+      const identity = JSON.stringify([first.exam, first.academicClass, subjectId, chapterId, first.difficulty]);
+      const hash = createHash("sha256").update(identity).digest("hex").slice(0, 20);
+      const clsLabel = first.academicClass === "CLASS_12" ? "Class 12" : "Class 11";
+      const isComplete = items.length >= 50;
+      const questionIds = items.slice(0, 50).map((q) => q.id);
+
+      testPlans.push({
+        id: `${isComplete ? "chapter-bank-test" : "bank-chapter-preview"}-${hash}`,
+        name: `${EXAM_LABELS[first.exam]} ${clsLabel} - ${first.subject}: ${first.chapter} (${first.difficulty} Chapter ${isComplete ? "Test" : "Preview"})`,
+        description: isComplete
+          ? `Complete 50-question ${first.chapter} test at ${first.difficulty.toLowerCase()} difficulty.`
+          : `${questionIds.length}-question ${first.chapter} preview at ${first.difficulty.toLowerCase()} difficulty.`,
+        instructions: isComplete
+          ? "50 questions. Marking is determined by the individual questions."
+          : "Preview only; marking is determined by the individual questions.",
+        exam: first.exam,
+        academicClass: first.academicClass,
+        difficulty: first.difficulty,
+        type: "PRACTICE",
+        durationMinutes: Math.max(5, questionIds.length * 2),
+        subjectId,
+        questionIds,
+      });
+    }
+
+    // (d) 10 Mock Tests distributed across all exams and both class levels.
     const examSubjects: { exam: ExamCode; subjects: [SubjectName, SubjectName, SubjectName] }[] = [
       { exam: "JEE_MAIN", subjects: ["Physics", "Chemistry", "Mathematics"] },
       { exam: "JEE_ADVANCED", subjects: ["Physics", "Chemistry", "Mathematics"] },
       { exam: "MHT_CET", subjects: ["Physics", "Chemistry", "Mathematics"] },
       { exam: "NEET_UG", subjects: ["Physics", "Chemistry", "Biology"] },
     ];
-    const classes: AcademicClass[] = ["CLASS_11", "CLASS_12"];
-    const diffs: QuestionDifficulty[] = ["BASIC", "MODERATE", "HARD"];
+    const mockTestSelections: { exam: ExamCode; academicClass: AcademicClass; difficulty: QuestionDifficulty }[] = [
+      { exam: "JEE_MAIN", academicClass: "CLASS_11", difficulty: "BASIC" },
+      { exam: "JEE_MAIN", academicClass: "CLASS_12", difficulty: "MODERATE" },
+      { exam: "JEE_MAIN", academicClass: "CLASS_11", difficulty: "HARD" },
+      { exam: "JEE_ADVANCED", academicClass: "CLASS_11", difficulty: "MODERATE" },
+      { exam: "JEE_ADVANCED", academicClass: "CLASS_12", difficulty: "BASIC" },
+      { exam: "JEE_ADVANCED", academicClass: "CLASS_12", difficulty: "HARD" },
+      { exam: "MHT_CET", academicClass: "CLASS_11", difficulty: "BASIC" },
+      { exam: "MHT_CET", academicClass: "CLASS_12", difficulty: "HARD" },
+      { exam: "NEET_UG", academicClass: "CLASS_11", difficulty: "MODERATE" },
+      { exam: "NEET_UG", academicClass: "CLASS_12", difficulty: "BASIC" },
+    ];
 
-    for (const { exam, subjects } of examSubjects) {
-      for (const cls of classes) {
-        for (const diff of diffs) {
-          const s1 = allQuestions.filter((q) => q.exam === exam && q.academicClass === cls && q.subject === subjects[0] && q.difficulty === diff).slice(0, 17);
-          const s2 = allQuestions.filter((q) => q.exam === exam && q.academicClass === cls && q.subject === subjects[1] && q.difficulty === diff).slice(0, 17);
-          const s3 = allQuestions.filter((q) => q.exam === exam && q.academicClass === cls && q.subject === subjects[2] && q.difficulty === diff).slice(0, 16);
-          const combined = [...s1, ...s2, ...s3];
-          if (combined.length !== 50) continue;
-          const clsLabel = cls === "CLASS_12" ? "Class 12" : "Class 11";
-          const slug = `${exam.toLowerCase()}-${cls.toLowerCase()}-${diff.toLowerCase()}`;
-          testPlans.push({
-            id: `bank-mock-test-${slug}`,
-            name: `${EXAM_LABELS[exam]} ${clsLabel} - Full Mock Test (${diff})`,
-            description: `50-question mixed-subject ${EXAM_LABELS[exam]} mock test covering ${subjects.join(", ")}.`,
-            instructions:
-              exam === "MHT_CET"
-                ? "50 mixed-subject MCQs. Physics/Chemistry: +1 each; Mathematics: +2 each. No negative marking."
-                : "50 mixed-subject questions. +4 correct, -1 incorrect MCQ (0 for numeric).",
-            exam,
-            academicClass: cls,
-            difficulty: diff,
-            type: "MOCK",
-            durationMinutes: exam === "MHT_CET" ? 90 : 180,
-            subjectId: null,
-            questionIds: combined.map((q) => q.id),
-          });
-        }
-      }
+    for (const { exam, academicClass, difficulty } of mockTestSelections) {
+      const examPlan = examSubjects.find((item) => item.exam === exam);
+      if (!examPlan) throw new Error(`Missing subject configuration for ${exam}.`);
+      const { subjects } = examPlan;
+      const subjectQuestions = subjects.map((subject) =>
+        allQuestions
+          .filter(
+            (q) =>
+              q.exam === exam &&
+              q.academicClass === academicClass &&
+              q.subject === subject &&
+              q.difficulty === difficulty,
+          )
+          .slice(0, subject === subjects[2] ? 16 : 17),
+      );
+      const combined = subjectQuestions.flat();
+      if (combined.length !== 50) continue;
+      const clsLabel = academicClass === "CLASS_12" ? "Class 12" : "Class 11";
+      const slug = `${exam.toLowerCase()}-${academicClass.toLowerCase()}-${difficulty.toLowerCase()}`;
+      testPlans.push({
+        id: `bank-mock-test-${slug}`,
+        name: `${EXAM_LABELS[exam]} ${clsLabel} - Full Mock Test (${difficulty})`,
+        description: `50-question mixed-subject ${EXAM_LABELS[exam]} mock test covering ${subjects.join(", ")}.`,
+        instructions:
+          exam === "MHT_CET"
+            ? "50 mixed-subject MCQs. Physics/Chemistry: +1 each; Mathematics: +2 each. No negative marking."
+            : "50 mixed-subject questions. +4 correct, -1 incorrect MCQ (0 for numeric).",
+        exam,
+        academicClass,
+        difficulty,
+        type: "MOCK",
+        durationMinutes: exam === "MHT_CET" ? 90 : 180,
+        subjectId: null,
+        questionIds: combined.map((q) => q.id),
+      });
     }
 
-    const existingTests = new Set(
-      (await prisma.test.findMany({ where: { id: { in: testPlans.map((t) => t.id) } }, select: { id: true } })).map(
-        (t) => t.id,
-      ),
-    );
-    const missingTests = testPlans.filter((t) => !existingTests.has(t.id));
+    const existingTests = await prisma.test.findMany({
+      where: { id: { in: testPlans.map((test) => test.id) } },
+      select: {
+        id: true,
+        questions: { select: { questionId: true, position: true } },
+        _count: { select: { attempts: true } },
+      },
+    });
+    const existingTestsById = new Map(existingTests.map((test) => [test.id, test]));
+    const missingTests = testPlans.filter((test) => !existingTestsById.has(test.id));
+    const staleTests = testPlans.filter((test) => {
+      const existing = existingTestsById.get(test.id);
+      return existing !== undefined && existing.questions.length < test.questionIds.length;
+    });
+    const staleTestsWithAttempts = staleTests.filter((test) => existingTestsById.get(test.id)!._count.attempts > 0);
+    const selectedMockTestIds = testPlans.filter((test) => test.type === "MOCK").map((test) => test.id);
+    const obsoleteMockTests = await prisma.test.findMany({
+      where: {
+        id: { startsWith: "bank-mock-test-", notIn: selectedMockTestIds },
+        type: "MOCK",
+        status: "PUBLISHED",
+      },
+      select: { id: true, name: true },
+    });
 
     console.log(
       `Plan (${isLocal ? "LOCAL" : "RAILWAY PROD"}): ${missingQuestions.length} new questions (of ${allQuestions.length} total), ` +
-      `${missingTests.length} new tests (of ${testPlans.length} total: 30 JEE chapter + 42 new subject + 24 mock).`,
+      `${missingTests.length} new tests, ${staleTests.length} existing tests to repair ` +
+      `(of ${testPlans.length} planned total, including chapter previews for Math and Physics), ` +
+      `${obsoleteMockTests.length} obsolete seeded mock tests to unpublish.`,
     );
+    for (const test of staleTests) {
+      const existing = existingTestsById.get(test.id)!;
+      console.log(
+        `Stale test: ${test.name} (${existing.questions.length}/${test.questionIds.length} questions, ` +
+        `${existing._count.attempts} attempts).`,
+      );
+    }
 
     if (!isApply) {
       console.log("Dry run complete. Re-run with --apply to write to the database.");
       return;
+    }
+    if (staleTestsWithAttempts.length > 0) {
+      throw new Error(
+        `Cannot repair seeded tests with existing attempts: ${staleTestsWithAttempts.map((test) => test.id).join(", ")}`,
+      );
     }
 
     // Batch insert questions
@@ -344,7 +431,30 @@ async function main() {
       await prisma.testQuestion.createMany({ data: tqRows, skipDuplicates: true });
     }
 
-    console.log(`Successfully seeded ${missingQuestions.length} questions and ${missingTests.length} tests!`);
+    for (const test of staleTests) {
+      await prisma.$transaction([
+        prisma.testQuestion.deleteMany({ where: { testId: test.id } }),
+        prisma.testQuestion.createMany({
+          data: test.questionIds.map((questionId, index) => ({
+            testId: test.id,
+            questionId,
+            position: index + 1,
+          })),
+        }),
+      ]);
+    }
+
+    if (obsoleteMockTests.length > 0) {
+      await prisma.test.updateMany({
+        where: { id: { in: obsoleteMockTests.map((test) => test.id) } },
+        data: { status: "DRAFT" },
+      });
+    }
+
+    console.log(
+      `Successfully seeded ${missingQuestions.length} questions and ${missingTests.length} tests; ` +
+      `repaired ${staleTests.length} existing tests and unpublished ${obsoleteMockTests.length} obsolete mock tests.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

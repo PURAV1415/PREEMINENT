@@ -63,13 +63,14 @@ describe("PREEMINENT client", () => {
       { name: "Physics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Physics` },
       { name: "Chemistry", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Chemistry` },
       { name: "Mathematics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Mathematics` },
-      { name: "Mock Test", path: `/series?class=${classParam}&exam=${examParam}&type=mock` },
     ];
+    const mockPath = `/series?class=${classParam}&exam=${examParam}&type=mock`;
 
-    expect(subjects).toHaveLength(4);
-    expect(subjects.map((s) => s.name)).toEqual(["Physics", "Chemistry", "Mathematics", "Mock Test"]);
+    expect(subjects).toHaveLength(3);
+    expect(subjects.map((s) => s.name)).toEqual(["Physics", "Chemistry", "Mathematics"]);
     expect(subjects[0].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&subject=Physics");
-    expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&type=mock");
+    expect(mockPath).toBe("/series?class=CLASS_12&exam=MHT_CET&type=mock");
+    expect(mockPath).not.toContain("difficulty");
   });
 
   it("keeps JEE Main and JEE Advanced as distinct exam filters", () => {

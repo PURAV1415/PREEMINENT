@@ -7,6 +7,7 @@ import helmet from "helmet";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { PrismaClient, Prisma } from "@prisma/client";
+import { gradeAnswer } from "./scoring.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import {
@@ -791,38 +792,29 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
 
     const answerMap = new Map(attempt.answers.map((answer) => [answer.questionId, answer.response]));
 
-    const normalize = (value: unknown): string => {
-      if (value === undefined || value === null || value === "") return "";
-      if (Array.isArray(value)) {
-        return JSON.stringify(value.map((v) => String(v).trim().toUpperCase()).sort());
-      }
-      const str = String(value).trim();
-      if (str.includes(",")) {
-        return JSON.stringify(str.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean).sort());
-      }
-      const num = Number(str);
-      if (!isNaN(num) && str !== "") {
-        return `num:${num}`;
-      }
-      return JSON.stringify(str.toUpperCase());
-    };
-
     const breakdown = attempt.test.questions.map((item) => {
       const q = item.question;
       const userAns = answerMap.get(q.id) ?? null;
-      const isAttempted = userAns !== null && userAns !== "" && !(Array.isArray(userAns) && userAns.length === 0);
-      const isCorrect = isAttempted && normalize(userAns) === normalize(q.correctAnswer);
+      const grade = gradeAnswer(
+        q.type,
+        q.correctAnswer,
+        userAns,
+        Number(q.marks),
+        Number(q.negativeMarks),
+      );
       return {
         questionId: q.id,
         text: q.text,
         type: q.type,
         marks: Number(q.marks),
         negativeMarks: Number(q.negativeMarks),
+        awardedMarks: grade.awardedMarks,
         userAnswer: userAns,
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
-        isCorrect,
-        isAttempted,
+        isCorrect: grade.isCorrect,
+        isPartiallyCorrect: grade.isPartiallyCorrect,
+        isAttempted: grade.isAttempted,
       };
     });
 
@@ -833,8 +825,9 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
           score: attempt.score !== null ? Number(attempt.score) : 0,
           maxScore: attempt.maxScore !== null ? Number(attempt.maxScore) : 0,
           correctCount: attempt.correctCount,
-          incorrectCount: attempt.incorrectCount,
+          incorrectCount: breakdown.filter((item) => item.isAttempted && !item.isCorrect && !item.isPartiallyCorrect).length,
           unansweredCount: attempt.unansweredCount,
+          partiallyCorrectCount: breakdown.filter((item) => item.isPartiallyCorrect).length,
           breakdown,
         },
       });
@@ -844,20 +837,22 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
     let score = 0;
     let correctCount = 0;
     let incorrectCount = 0;
+    let partiallyCorrectCount = 0;
 
     for (const item of breakdown) {
       if (!item.isAttempted) continue;
       if (item.isCorrect) {
-        score += item.marks;
         correctCount++;
+      } else if (item.isPartiallyCorrect) {
+        partiallyCorrectCount++;
       } else {
-        score -= item.negativeMarks;
         incorrectCount++;
       }
+      score += item.awardedMarks;
     }
 
     const maxScore = attempt.test.questions.reduce((total, item) => total + Number(item.question.marks), 0);
-    const unansweredCount = attempt.test.questions.length - correctCount - incorrectCount;
+    const unansweredCount = attempt.test.questions.length - correctCount - incorrectCount - partiallyCorrectCount;
     const submitted = await prisma.testAttempt.update({
       where: { id: attempt.id },
       data: {
@@ -866,7 +861,7 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
         score,
         maxScore,
         correctCount,
-        incorrectCount,
+        incorrectCount: incorrectCount + partiallyCorrectCount,
         unansweredCount,
       },
     });
@@ -878,6 +873,7 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
         correctCount,
         incorrectCount,
         unansweredCount,
+        partiallyCorrectCount,
         breakdown,
       },
     });

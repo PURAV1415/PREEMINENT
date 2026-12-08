@@ -500,6 +500,33 @@ function DifficultySelectionPage() {
           })}
         </div>
       )}
+
+      <section style={{ marginTop: "32px" }}>
+        <h2>Full-length mock tests</h2>
+        <p className="muted">Practice a complete exam without choosing a difficulty level.</p>
+        <div className="subject-cards-grid difficulty-cards-grid">
+          {(chooseJeeExam
+            ? [
+                { code: "JEE_MAIN", name: "JEE Main" },
+                { code: "JEE_ADVANCED", name: "JEE Advanced" },
+              ]
+            : [{ code: examParam, name: displayExam }]
+          ).map((exam) => (
+            <Link
+              to={`/series?class=${classParam}&exam=${exam.code}&type=mock`}
+              key={exam.code}
+              className="class-glow-card subject-glow-card"
+              aria-label={`${exam.name} mock tests for ${displayClass}`}
+            >
+              <div className="card-inner-glow" />
+              <div className="subject-card-icon-wrap"><Award size={48} strokeWidth={2.2} /></div>
+              <h2 className="subject-card-title">{exam.name} Mock Tests</h2>
+              <div className="subject-pill-badge">{displayClass}</div>
+              <p className="subject-card-tagline">Full-length timed exam simulation</p>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -547,12 +574,6 @@ function SubjectSelectionPage() {
       path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&subject=Chemistry`,
     },
     thirdSubject,
-    {
-      name: "Mock Test",
-      tagline: "Full-length timed exam simulation",
-      icon: Award,
-      path: `/series?class=${classParam}&exam=${examParam}&type=mock`,
-    },
   ];
 
   return (
@@ -622,6 +643,8 @@ function SeriesPage() {
   const difficultyFilter = searchParams.get("difficulty");
   const subjectFilter = searchParams.get("subject");
   const typeFilter = searchParams.get("type");
+  const isMockFilter = typeFilter?.toLowerCase() === "mock";
+  const effectiveDifficultyFilter = isMockFilter ? null : difficultyFilter;
 
   useEffect(() => {
     fetch(`${apiUrl}/tests`, { credentials: "include" })
@@ -640,9 +663,9 @@ function SeriesPage() {
     if (examFilter) {
       if (normalizeExamCode(t.exam) !== normalizeExamCode(examFilter)) return false;
     }
-    if (difficultyFilter) {
+    if (effectiveDifficultyFilter) {
       const testDiff = normalizeDifficultyCode(t.difficulty || "MODERATE");
-      if (testDiff !== normalizeDifficultyCode(difficultyFilter)) return false;
+      if (testDiff !== normalizeDifficultyCode(effectiveDifficultyFilter)) return false;
     }
     if (subjectFilter) {
       const sf = subjectFilter.toLowerCase();
@@ -722,19 +745,21 @@ function SeriesPage() {
       return chapterA ? -1 : 1;
     }
 
-    const difficultyDifference =
-      difficultySortOrder(a.difficulty || "MODERATE") -
-      difficultySortOrder(b.difficulty || "MODERATE");
-    if (difficultyDifference !== 0) return difficultyDifference;
+    if (!isMockFilter) {
+      const difficultyDifference =
+        difficultySortOrder(a.difficulty || "MODERATE") -
+        difficultySortOrder(b.difficulty || "MODERATE");
+      if (difficultyDifference !== 0) return difficultyDifference;
+    }
 
     return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   });
 
-  const hasFilter = Boolean(classFilter || examFilter || difficultyFilter || subjectFilter || typeFilter);
+  const hasFilter = Boolean(classFilter || examFilter || effectiveDifficultyFilter || subjectFilter || typeFilter);
   const displayClassLabel = classFilter ? (classFilter === "CLASS_12" ? "12th" : "11th") : "";
   const displayExamLabel = examFilter ? getExamLabel(examFilter) : "";
-  const displayDifficultyLabel = difficultyFilter
-    ? difficultyFilter.charAt(0).toUpperCase() + difficultyFilter.slice(1).toLowerCase()
+  const displayDifficultyLabel = effectiveDifficultyFilter
+    ? effectiveDifficultyFilter.charAt(0).toUpperCase() + effectiveDifficultyFilter.slice(1).toLowerCase()
     : "";
 
   return (
@@ -743,19 +768,19 @@ function SeriesPage() {
         <div style={{ marginBottom: "22px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
           {classFilter && <span className="series-tag">Class {displayClassLabel}</span>}
           {examFilter && <span className="series-tag">{displayExamLabel}</span>}
-          {difficultyFilter && <span className="series-tag">{displayDifficultyLabel}</span>}
+          {effectiveDifficultyFilter && <span className="series-tag">{displayDifficultyLabel}</span>}
           {subjectFilter && <span className="series-tag">{subjectFilter}</span>}
-          {typeFilter === "mock" && <span className="series-tag">Mock Test</span>}
+          {isMockFilter && <span className="series-tag">Mock Test</span>}
           {classFilter && examFilter && (
             <Link
               to={
-                typeFilter === "mock" && !difficultyFilter
+                isMockFilter
                   ? `/difficulty?class=${classFilter}&exam=${examFilter}`
-                  : `/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`
+                  : `/subjects?class=${classFilter}&exam=${examFilter}${effectiveDifficultyFilter ? `&difficulty=${effectiveDifficultyFilter}` : ""}`
               }
               style={{ color: "#c084fc", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}
             >
-              {typeFilter === "mock" && !difficultyFilter ? "← Back to Difficulty" : "← Back to Subjects"}
+              {isMockFilter ? "← Back to Difficulty" : "← Back to Subjects"}
             </Link>
           )}
           <Link to="/series" style={{ color: "#d8b4fe", fontSize: "12px", textDecoration: "underline", marginLeft: "6px" }}>
@@ -770,7 +795,7 @@ function SeriesPage() {
           <BookOpen size={30} />
           <h2>No tests published yet</h2>
           <p>
-            {subjectFilter || typeFilter || difficultyFilter
+            {subjectFilter || typeFilter || effectiveDifficultyFilter
               ? `No published ${displayDifficultyLabel ? `${displayDifficultyLabel.toLowerCase()} ` : ""}${subjectFilter || "mock"} tests found for Class ${displayClassLabel || "selected"} (${displayExamLabel || "exam"}).`
               : "Published test series will appear here once they are added by an administrator."}
           </p>
@@ -779,12 +804,12 @@ function SeriesPage() {
               <Link
                 className="button button-small"
                 to={
-                  typeFilter === "mock" && !difficultyFilter
+                  isMockFilter
                     ? `/difficulty?class=${classFilter}&exam=${examFilter}`
-                    : `/subjects?class=${classFilter}&exam=${examFilter}${difficultyFilter ? `&difficulty=${difficultyFilter}` : ""}`
+                    : `/subjects?class=${classFilter}&exam=${examFilter}${effectiveDifficultyFilter ? `&difficulty=${effectiveDifficultyFilter}` : ""}`
                 }
               >
-                {typeFilter === "mock" && !difficultyFilter ? "← Choose another option" : "← Choose another subject"}
+                {isMockFilter ? "← Choose another option" : "← Choose another subject"}
               </Link>
             </div>
           )}
@@ -794,7 +819,9 @@ function SeriesPage() {
           {displayTests.map((test) => (
             <article className="series-card" key={test.id}>
               <span className="series-tag">
-                {test.exam.replaceAll("_", " ")} · {normalizeDifficultyCode(test.difficulty || "MODERATE").charAt(0) + normalizeDifficultyCode(test.difficulty || "MODERATE").slice(1).toLowerCase()}
+                {test.exam.replaceAll("_", " ")} · {isMockFilter
+                  ? "Mock Test"
+                  : normalizeDifficultyCode(test.difficulty || "MODERATE").charAt(0) + normalizeDifficultyCode(test.difficulty || "MODERATE").slice(1).toLowerCase()}
               </span>
               {test.subscriptionRequired && <span className="series-tag">Premium required</span>}
               <h2>{getNcertChapterInfo(test.academicClass, test.subject?.name ?? "", test.name)?.displayName ?? test.name}</h2>
@@ -837,10 +864,12 @@ type BreakdownItem = {
   type: string;
   marks: number;
   negativeMarks: number;
+  awardedMarks: number;
   userAnswer: string | number | string[] | null;
   correctAnswer: unknown;
   explanation: string | null;
   isCorrect: boolean;
+  isPartiallyCorrect: boolean;
   isAttempted: boolean;
 };
 
@@ -850,6 +879,7 @@ type TestResult = {
   correctCount: number;
   incorrectCount: number;
   unansweredCount: number;
+  partiallyCorrectCount?: number;
   breakdown?: BreakdownItem[];
 };
 
@@ -1023,6 +1053,7 @@ function TestPage() {
           <div className="result-score"><strong>{percentage}%</strong><span>{result.score} / {result.maxScore} marks</span></div>
           <section className="dashboard-grid">
             <article className="metric-card"><span>Correct</span><strong style={{ color: "#4ade80" }}>{result.correctCount}</strong></article>
+            {result.partiallyCorrectCount ? <article className="metric-card"><span>Partial credit</span><strong style={{ color: "#4ade80" }}>{result.partiallyCorrectCount}</strong></article> : null}
             <article className="metric-card"><span>Incorrect</span><strong style={{ color: "#f87171" }}>{result.incorrectCount}</strong></article>
             <article className="metric-card"><span>Unanswered</span><strong>{result.unansweredCount}</strong></article>
             <article className="metric-card"><span>Final Score</span><strong>{result.score}</strong></article>
@@ -1044,11 +1075,17 @@ function TestPage() {
               <h3 style={{ marginBottom: "18px" }}>Question-by-Question Review</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 {result.breakdown.map((item, idx) => (
-                  <article key={item.questionId} style={{ border: `1px solid ${item.isCorrect ? "#22c55e" : item.isAttempted ? "#ef4444" : "rgba(168, 85, 247, 0.3)"}`, borderRadius: "10px", padding: "18px", background: item.isCorrect ? "rgba(34, 197, 94, 0.12)" : item.isAttempted ? "rgba(239, 68, 68, 0.12)" : "rgba(18, 7, 42, 0.6)" }}>
+                  <article key={item.questionId} style={{ border: `1px solid ${item.isCorrect || item.isPartiallyCorrect ? "#22c55e" : item.isAttempted ? "#ef4444" : "rgba(168, 85, 247, 0.3)"}`, borderRadius: "10px", padding: "18px", background: item.isCorrect || item.isPartiallyCorrect ? "rgba(34, 197, 94, 0.12)" : item.isAttempted ? "rgba(239, 68, 68, 0.12)" : "rgba(18, 7, 42, 0.6)" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                       <strong>Question {idx + 1} ({item.type})</strong>
-                      <span style={{ fontSize: "12px", fontWeight: "bold", color: item.isCorrect ? "#4ade80" : item.isAttempted ? "#f87171" : "#c084fc" }}>
-                        {item.isCorrect ? `+${item.marks} marks (Correct)` : item.isAttempted ? `-${item.negativeMarks} marks (Incorrect)` : "0 marks (Unanswered)"}
+                      <span style={{ fontSize: "12px", fontWeight: "bold", color: item.isCorrect || item.isPartiallyCorrect ? "#4ade80" : item.isAttempted ? "#f87171" : "#c084fc" }}>
+                        {item.isCorrect
+                          ? `+${item.awardedMarks} marks (Correct)`
+                          : item.isPartiallyCorrect
+                            ? `+${item.awardedMarks} marks (Partial credit)`
+                            : item.isAttempted
+                              ? `${item.awardedMarks} marks (Incorrect)`
+                              : "0 marks (Unanswered)"}
                       </span>
                     </div>
                     <p style={{ margin: "8px 0 14px", fontSize: "15px" }}>{item.text}</p>

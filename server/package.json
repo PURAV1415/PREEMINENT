@@ -15,7 +15,8 @@
     "seed": "tsx src/seed.ts",
     "seed:starter-tests": "tsx src/seedStarterTests.ts",
     "seed:jee-chapter-bank": "tsx src/seedJeeChapterBank.ts",
-    "seed:all-banks": "tsx src/seedAllBanks.ts"
+    "seed:all-banks": "tsx src/seedAllBanks.ts",
+    "seed:chapter-gaps": "tsx src/seedChapterGaps.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.1",

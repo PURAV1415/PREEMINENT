@@ -1223,8 +1223,442 @@ for (const [tubeLength, objectiveFocal, eyepieceFocal] of [[100, 2, 5], [120, 2,
   });
 }
 
+type JEEPhysicsDifficulty = "BASIC" | "MODERATE" | "HARD";
+
+const JEE_MAIN_CLASS11_CHAPTERS = [
+  { chapter: "Kinematics", slug: "kinematics" },
+  { chapter: "Laws of Motion", slug: "laws-of-motion" },
+  { chapter: "Work, Energy and Power", slug: "work-energy-power" },
+  { chapter: "Rotational Motion", slug: "rotational-motion" },
+  { chapter: "Gravitation", slug: "gravitation" },
+  { chapter: "Properties of Solids and Liquids", slug: "properties-of-solids-liquids" },
+  { chapter: "Thermodynamics", slug: "thermodynamics" },
+  { chapter: "Kinetic Theory of Gases", slug: "kinetic-theory-gases" },
+  { chapter: "Oscillations and Waves", slug: "oscillations-waves" },
+] as const;
+
+function class11PhysicsDraft(
+  chapter: (typeof JEE_MAIN_CLASS11_CHAPTERS)[number]["chapter"],
+  difficulty: JEEPhysicsDifficulty,
+  index: number,
+): Draft {
+  const variant = Math.floor(index / 10) + 1;
+  const level = difficulty === "BASIC" ? 0 : difficulty === "MODERATE" ? 5 : 10;
+  const n = variant + level;
+  const mode = index % 10;
+  const g = 10;
+
+  const draft = (prompt: string, answer: number, unit: string, working: string): Draft => ({
+    prompt,
+    answer,
+    unit,
+    explanation: `${working} = ${format(answer)} ${unit}.`,
+  });
+
+  switch (chapter) {
+    case "Kinematics": {
+      const speed = 4 + n;
+      const time = 3 + n;
+      const acceleration = 1 + (n % 5);
+      const initial = 2 + n;
+      const angle = 30;
+      if (mode === 0) {
+        const distance = speed * time;
+        return draft(`A vehicle travels ${distance} m in ${time} s at constant speed. Find its speed.`, distance / time, "m s⁻¹", `v = s/t = ${distance}/${time}`);
+      }
+      if (mode === 1) {
+        const final = initial + acceleration * time;
+        return draft(`A particle changes speed from ${initial} to ${final} m s⁻¹ in ${time} s. Find its acceleration.`, (final - initial) / time, "m s⁻²", `a = (v − u)/t = (${final} − ${initial})/${time}`);
+      }
+      if (mode === 2) {
+        const final = initial + acceleration * time;
+        return draft(`A body starts at ${initial} m s⁻¹ and accelerates at ${acceleration} m s⁻² for ${time} s. Find its final speed.`, final, "m s⁻¹", `v = u + at = ${initial} + ${acceleration}(${time})`);
+      }
+      if (mode === 3) {
+        const displacement = initial * time + 0.5 * acceleration * time ** 2;
+        return draft(`A body starts at ${initial} m s⁻¹ and accelerates at ${acceleration} m s⁻² for ${time} s. Find its displacement.`, displacement, "m", `s = ut + ½at² = ${initial}(${time}) + ½(${acceleration})(${time})²`);
+      }
+      if (mode === 4) {
+        const relative = speed + 3 + n;
+        const gap = relative * time;
+        return draft(`Two cars move in opposite directions at ${speed} and ${3 + n} m s⁻¹. How far apart do they move in ${time} s?`, gap, "m", `s = (v₁ + v₂)t = (${speed} + ${3 + n})(${time})`);
+      }
+      if (mode === 5) {
+        const launch = 10 + 2 * n;
+        const height = launch ** 2 / (8 * g);
+        return draft(`A projectile is launched at ${launch} m s⁻¹ at ${angle}° above horizontal. Take g = 10 m s⁻². Find its maximum height.`, height, "m", `H = u²sin²θ/(2g) = ${launch}²(1/2)²/(2×10)`);
+      }
+      if (mode === 6) {
+        const launch = 10 + 2 * n;
+        const flight = launch / g;
+        return draft(`A projectile is launched at ${launch} m s⁻¹ at 30° and lands at launch height. Take g = 10 m s⁻². Find its time of flight.`, flight, "s", `T = 2u sinθ/g = 2(${launch})(1/2)/10`);
+      }
+      if (mode === 7) {
+        const launch = 10 + 2 * n;
+        const range = (launch ** 2 * Math.sin(2 * angle * Math.PI / 180)) / g;
+        return draft(`A projectile is launched at ${launch} m s⁻¹ at 30° and lands at launch height. Take g = 10 m s⁻². Find its range.`, range, "m", `R = u²sin(2θ)/g = ${launch}²sin(60°)/10`);
+      }
+      if (mode === 8) {
+        const final = initial + acceleration * time;
+        const displacement = (initial + final) * time / 2;
+        return draft(`A body speeds up uniformly from ${initial} to ${final} m s⁻¹ in ${time} s. Find its displacement.`, displacement, "m", `s = (u + v)t/2 = (${initial} + ${final})(${time})/2`);
+      }
+      const componentSpeed = 8 + n;
+      return draft(`A velocity vector has magnitude ${componentSpeed} m s⁻¹ at 30° above horizontal. Find its vertical component.`, componentSpeed / 2, "m s⁻¹", `vᵧ = v sin30° = ${componentSpeed}(1/2)`);
+    }
+    case "Laws of Motion": {
+      const mass = 2 + n;
+      const acceleration = 1 + (n % 6);
+      const velocity = 3 + n;
+      const time = 1 + n;
+      if (mode === 0) return draft(`A ${mass} kg body accelerates at ${acceleration} m s⁻². Find the net force.`, mass * acceleration, "N", `F = ma = ${mass}(${acceleration})`);
+      if (mode === 1) return draft(`A constant force of ${mass * acceleration} N acts for ${time} s. Find the impulse.`, mass * acceleration * time, "N s", `J = FΔt = ${mass * acceleration}(${time})`);
+      if (mode === 2) return draft(`A ${mass} kg body speeds up from rest to ${velocity} m s⁻¹. Find its change in momentum.`, mass * velocity, "kg m s⁻¹", `Δp = m(v − u) = ${mass}(${velocity} − 0)`);
+      if (mode === 3) {
+        const coefficient = 0.2 + 0.1 * (n % 4);
+        return draft(`A ${mass} kg block rests on a horizontal surface with μ = ${coefficient}. Take g = 10 m s⁻². Find the limiting friction.`, coefficient * mass * g, "N", `fₘₐₓ = μmg = ${coefficient}(${mass})(10)`);
+      }
+      if (mode === 4) return draft(`A ${mass} kg passenger is in a lift accelerating upward at ${acceleration} m s⁻². Take g = 10 m s⁻². Find the normal force.`, mass * (g + acceleration), "N", `N = m(g + a) = ${mass}(10 + ${acceleration})`);
+      if (mode === 5) {
+        const m1 = 2 + n;
+        const m2 = 3 + n;
+        const tension = (2 * m1 * m2 * g) / (m1 + m2);
+        return draft(`Two masses ${m1} kg and ${m2} kg hang over an ideal pulley. Take g = 10 m s⁻². Find the string tension.`, tension, "N", `T = 2m₁m₂g/(m₁ + m₂) = 2(${m1})(${m2})(10)/(${m1} + ${m2})`);
+      }
+      if (mode === 6) {
+        const radius = 2 + n;
+        return draft(`A ${mass} kg object moves at ${velocity} m s⁻¹ in a circle of radius ${radius} m. Find the centripetal force.`, mass * velocity ** 2 / radius, "N", `Fₙ = mv²/r = ${mass}(${velocity})²/${radius}`);
+      }
+      if (mode === 7) {
+        const m1 = 2 + n;
+        const m2 = 4 + n;
+        const u1 = 3 + n;
+        const u2 = 0;
+        return draft(`A ${m1} kg cart moving at ${u1} m s⁻¹ sticks to a stationary ${m2} kg cart. Find their common speed.`, (m1 * u1 + m2 * u2) / (m1 + m2), "m s⁻¹", `v = (m₁u₁ + m₂u₂)/(m₁ + m₂) = (${m1}×${u1})/(${m1} + ${m2})`);
+      }
+      if (mode === 8) {
+        const applied = mass * acceleration + 10;
+        const friction = 10;
+        return draft(`A ${mass} kg block is pulled with ${applied} N on a rough floor; friction is 10 N. Find its acceleration.`, (applied - friction) / mass, "m s⁻²", `a = (F − f)/m = (${applied} − ${friction})/${mass}`);
+      }
+      return draft(`A ${mass} kg body changes velocity from ${velocity} to ${velocity + acceleration} m s⁻¹ in ${time} s. Find the average net force.`, mass * acceleration / time, "N", `F = Δp/Δt = ${mass}(${acceleration})/${time}`);
+    }
+    case "Work, Energy and Power": {
+      const mass = 2 + n;
+      const speed = 3 + n;
+      const distance = 2 + n;
+      const force = 10 + 2 * n;
+      if (mode === 0) return draft(`A ${force} N force moves a body ${distance} m in its direction. Find the work done.`, force * distance, "J", `W = Fs = ${force}(${distance})`);
+      if (mode === 1) return draft(`Find the kinetic energy of a ${mass} kg body moving at ${speed} m s⁻¹.`, 0.5 * mass * speed ** 2, "J", `K = ½mv² = ½(${mass})(${speed})²`);
+      if (mode === 2) return draft(`A machine does ${force * distance} J of work in ${distance} s. Find its power.`, force, "W", `P = W/t = ${force * distance}/${distance}`);
+      if (mode === 3) {
+        const spring = 100 + 20 * n;
+        const extension = n / 100;
+        return draft(`A spring of constant ${spring} N m⁻¹ is extended by ${extension} m. Find its elastic potential energy.`, 0.5 * spring * extension ** 2, "J", `U = ½kx² = ½(${spring})(${extension})²`);
+      }
+      if (mode === 4) {
+        const height = n + 2;
+        return draft(`A body falls from rest through ${height} m. Take g = 10 m s⁻². Find its speed just before impact.`, Math.sqrt(2 * g * height), "m s⁻¹", `v = √(2gh) = √(2×10×${height})`);
+      }
+      if (mode === 5) {
+        const input = 100 * n;
+        const useful = 60 * n;
+        return draft(`A device receives ${input} J and delivers ${useful} J of useful work. Find its efficiency as a percentage.`, useful * 100 / input, "%", `η = (useful output/input)×100 = (${useful}/${input})×100`);
+      }
+      if (mode === 6) {
+        const coefficient = 0.1 * (1 + (n % 5));
+        return draft(`A ${mass} kg block slides ${distance} m on a horizontal surface with μ = ${coefficient}. Take g = 10 m s⁻². Find the work done by friction.`, -coefficient * mass * g * distance, "J", `Wf = −μmgs = −(${coefficient})(${mass})(10)(${distance})`);
+      }
+      if (mode === 7) {
+        const initial = 2 + n;
+        const final = initial + 3;
+        return draft(`A ${mass} kg body speeds up from ${initial} to ${final} m s⁻¹. Find the net work done.`, 0.5 * mass * (final ** 2 - initial ** 2), "J", `Wnet = ΔK = ½m(v² − u²) = ½(${mass})(${final}² − ${initial}²)`);
+      }
+      if (mode === 8) {
+        const height = 2 + n;
+        return draft(`Find the gravitational potential energy gained by a ${mass} kg body raised ${height} m. Take g = 10 m s⁻².`, mass * g * height, "J", `ΔU = mgh = ${mass}(10)(${height})`);
+      }
+      const spring = 100 + 20 * n;
+      const extension = n / 100;
+      return draft(`A force increases linearly from zero as F = kx, with k = ${spring} N m⁻¹. Find the work to extend the spring ${extension} m.`, 0.5 * spring * extension ** 2, "J", `W = area under F-x graph = ½kx² = ½(${spring})(${extension})²`);
+    }
+    case "Rotational Motion": {
+      const mass = 2 + n;
+      const radius = 0.2 + n / 10;
+      const omega = 2 + n;
+      const inertia = 1 + n;
+      if (mode === 0) return draft(`A ${10 + n} N force acts perpendicular to a lever arm of ${radius} m. Find the torque.`, (10 + n) * radius, "N m", `τ = rF = ${radius}(${10 + n})`);
+      if (mode === 1) return draft(`A net torque of ${inertia * (1 + n)} N m acts on a body with moment of inertia ${inertia} kg m². Find its angular acceleration.`, 1 + n, "rad s⁻²", `α = τ/I = ${inertia * (1 + n)}/${inertia}`);
+      if (mode === 2) return draft(`A rotor has moment of inertia ${inertia} kg m² and angular speed ${omega} rad s⁻¹. Find its angular momentum.`, inertia * omega, "kg m² s⁻¹", `L = Iω = ${inertia}(${omega})`);
+      if (mode === 3) return draft(`Find the rotational kinetic energy of a body with I = ${inertia} kg m² rotating at ${omega} rad s⁻¹.`, 0.5 * inertia * omega ** 2, "J", `Krot = ½Iω² = ½(${inertia})(${omega})²`);
+      if (mode === 4) return draft(`A solid disk has mass ${mass} kg and radius ${radius} m. Find its moment of inertia about its central axis.`, 0.5 * mass * radius ** 2, "kg m²", `I = ½MR² = ½(${mass})(${radius})²`);
+      if (mode === 5) {
+        const length = 1 + n / 2;
+        return draft(`A thin rod has mass ${mass} kg and length ${length} m. Find its moment of inertia about its centre, perpendicular to the rod.`, mass * length ** 2 / 12, "kg m²", `I = ML²/12 = ${mass}(${length})²/12`);
+      }
+      if (mode === 6) return draft(`A wheel of radius ${radius} m rolls without slipping at ${omega} rad s⁻¹. Find its centre-of-mass speed.`, radius * omega, "m s⁻¹", `v = ωR = ${omega}(${radius})`);
+      if (mode === 7) {
+        const alpha = 1 + n;
+        const time = 2 + (n % 4);
+        return draft(`A rotor starts at ${omega} rad s⁻¹ and accelerates at ${alpha} rad s⁻² for ${time} s. Find its angular displacement.`, omega * time + 0.5 * alpha * time ** 2, "rad", `θ = ω₀t + ½αt² = ${omega}(${time}) + ½(${alpha})(${time})²`);
+      }
+      if (mode === 8) {
+        const offset = radius;
+        return draft(`A body has central moment of inertia ${inertia} kg m², mass ${mass} kg, and its axis is shifted ${offset} m. Find the new moment of inertia.`, inertia + mass * offset ** 2, "kg m²", `I = Icm + Md² = ${inertia} + ${mass}(${offset})²`);
+      }
+      return draft(`A torque of ${inertia} N m turns a wheel at ${omega} rad s⁻¹. Find the rotational power.`, inertia * omega, "W", `P = τω = ${inertia}(${omega})`);
+    }
+    case "Gravitation": {
+      const earthMu = 3.986e14;
+      const earthRadius = 6.4e6;
+      const mass = 1 + (n % 5);
+      if (mode === 0) {
+        const m1 = 1000 * (2 + n);
+        const m2 = 1000 * (3 + n);
+        const radius = 2 + n;
+        return draft(`Two masses ${m1} kg and ${m2} kg are ${radius} m apart. Find their gravitational force (G = 6.67×10⁻¹¹ N m² kg⁻²).`, 6.67e-11 * m1 * m2 / radius ** 2, "N", `F = Gm₁m₂/r² = (6.67×10⁻¹¹)(${m1})(${m2})/${radius}²`);
+      }
+      if (mode === 1) {
+        const radius = earthRadius + n * 1e6;
+        return draft(`At distance ${radius} m from Earth's centre, find g using GM = 3.986×10¹⁴ m³ s⁻².`, earthMu / radius ** 2, "m s⁻²", `g = GM/r² = (3.986×10¹⁴)/(${radius})²`);
+      }
+      if (mode === 2) {
+        const radius = 5e6 + n * 1e5;
+        return draft(`Find escape speed from a planet with GM = 3.986×10¹⁴ m³ s⁻² and radius ${radius} m.`, Math.sqrt(2 * earthMu / radius), "m s⁻¹", `ve = √(2GM/R) = √(2×3.986×10¹⁴/${radius})`);
+      }
+      if (mode === 3) {
+        const radius = earthRadius * (1 + n / 10);
+        return draft(`A satellite orbits at radius ${radius} m from Earth's centre. Find its orbital speed (GM = 3.986×10¹⁴ m³ s⁻²).`, Math.sqrt(earthMu / radius), "m s⁻¹", `v = √(GM/r) = √(3.986×10¹⁴/${radius})`);
+      }
+      if (mode === 4) {
+        const radius = earthRadius * (1 + n / 10);
+        return draft(`Find the gravitational potential energy of a ${mass} kg satellite at radius ${radius} m. Use GM = 3.986×10¹⁴ m³ s⁻².`, -earthMu * mass / radius, "J", `U = −GMm/r = −(3.986×10¹⁴)(${mass})/${radius}`);
+      }
+      if (mode === 5) {
+        const depth = earthRadius * n / 20;
+        return draft(`At depth ${depth} m below Earth's surface, find g assuming uniform density and surface g = 10 m s⁻².`, g * (1 - depth / earthRadius), "m s⁻²", `gᵈ = g(1 − d/R) = 10(1 − ${depth}/${earthRadius})`);
+      }
+      if (mode === 6) {
+        const r1 = 2 + n;
+        const r2 = r1 * 2;
+        return draft(`Two masses are first separated by ${r1} m and then by ${r2} m. Find F₂/F₁ for their gravitational force.`, (r1 / r2) ** 2, "", `F₂/F₁ = (r₁/r₂)² = (${r1}/${r2})²`);
+      }
+      if (mode === 7) {
+        const r1 = earthRadius;
+        const r2 = earthRadius * (1 + n / 10);
+        return draft(`A satellite's orbital radius changes from ${r1} m to ${r2} m. Find the ratio T₂/T₁.`, (r2 / r1) ** 1.5, "", `T₂/T₁ = (r₂/r₁)^(3/2) = (${r2}/${r1})^(3/2)`);
+      }
+      if (mode === 8) {
+        const height = n * 1e6;
+        const radius = earthRadius + height;
+        return draft(`Find g at height ${height} m above Earth, taking R = ${earthRadius} m and surface g = 10 m s⁻².`, g * (earthRadius / radius) ** 2, "m s⁻²", `gʰ = g[R/(R+h)]² = 10[${earthRadius}/${radius}]²`);
+      }
+      const radius = earthRadius * 2;
+      const satelliteMass = 1 + n;
+      return draft(`Find the work needed to move a ${satelliteMass} kg satellite from Earth's surface to radius ${radius} m. Use GM = 3.986×10¹⁴ m³ s⁻² and R = ${earthRadius} m.`, earthMu * satelliteMass * (1 / earthRadius - 1 / radius), "J", `W = GMm(1/R − 1/r) = (3.986×10¹⁴)(${satelliteMass})(1/${earthRadius} − 1/${radius})`);
+    }
+    case "Properties of Solids and Liquids": {
+      const force = 100 + 20 * n;
+      const area = 2 + n;
+      const length = 1 + n / 10;
+      const density = 800 + 100 * n;
+      if (mode === 0) return draft(`A force of ${force} N acts on an area of ${area} mm². Find the stress in MPa.`, force / area, "MPa", `stress = F/A = ${force}/${area}`);
+      if (mode === 1) {
+        const extension = 0.1 * n;
+        return draft(`A ${length} m wire extends by ${extension} mm. Find its strain.`, (extension / 1000) / length, "", `strain = ΔL/L = (${extension}×10⁻³)/${length}`);
+      }
+      if (mode === 2) {
+        const stress = 20 + 5 * n;
+        const strain = 0.001 * n;
+        return draft(`A material has stress ${stress} MPa and strain ${strain}. Find Young's modulus in GPa.`, stress * 1e6 / strain / 1e9, "GPa", `Y = stress/strain = (${stress}×10⁶)/(${strain})`);
+      }
+      if (mode === 3) {
+        const depth = 1 + n;
+        return draft(`Find the gauge pressure at depth ${depth} m in a liquid of density ${density} kg m⁻³. Take g = 10 m s⁻².`, density * g * depth / 1000, "kPa", `P = ρgh = ${density}(10)(${depth})/1000`);
+      }
+      if (mode === 4) {
+        const volume = (1 + n) / 1000;
+        return draft(`A body displaces ${volume} m³ of liquid with density 1000 kg m⁻³. Find the buoyant force. Take g = 10 m s⁻².`, 1000 * g * volume, "N", `FB = ρgV = 1000(10)(${volume})`);
+      }
+      if (mode === 5) {
+        const filmLength = 0.05 * n;
+        const pull = 0.01 * n;
+        return draft(`A soap film pulls a movable wire of length ${filmLength} m with force ${pull} N. Find its surface tension.`, pull / (2 * filmLength), "N m⁻¹", `S = F/(2l) = ${pull}/(2×${filmLength})`);
+      }
+      if (mode === 6) {
+        const spring = 100 + 20 * n;
+        const extension = 0.01 * n;
+        return draft(`A spring of constant ${spring} N m⁻¹ is stretched by ${extension} m. Find the restoring-force magnitude.`, spring * extension, "N", `F = kx = ${spring}(${extension})`);
+      }
+      if (mode === 7) {
+        const modulus = 2e11;
+        const wireArea = (1 + n) * 1e-6;
+        const wireForce = 50 * n;
+        return draft(`A wire has length ${length} m, area ${wireArea} m², and Young's modulus 2×10¹¹ Pa. Find its extension under ${wireForce} N.`, wireForce * length / (wireArea * modulus), "m", `ΔL = FL/(AY) = ${wireForce}(${length})/[${wireArea}(2×10¹¹)]`);
+      }
+      if (mode === 8) {
+        const viscosity = 0.01 * n;
+        const velocityGradient = 2 + n;
+        return draft(`A liquid has viscosity ${viscosity} Pa s and velocity gradient ${velocityGradient} s⁻¹. Find the shear stress.`, viscosity * velocityGradient, "Pa", `τ = η(dv/dy) = ${viscosity}(${velocityGradient})`);
+      }
+      const coefficient = Number((1e-3 * n).toFixed(3));
+      const radius = Number((1e-3 * (1 + n)).toFixed(3));
+      const densityDifference = 4000;
+      return draft(`A sphere (r=${radius} m, Δρ=4000 kg m⁻³) moves in liquid (η=${coefficient} Pa s). Find Stokes speed; take g=10 m s⁻².`, 2 * radius ** 2 * densityDifference * g / (9 * coefficient), "m s⁻¹", `v = 2r²Δρg/(9η) = 2(${radius})²(4000)(10)/(9×${coefficient})`);
+    }
+    case "Thermodynamics": {
+      const amount = 2 + n;
+      const temperature = 200 + 20 * n;
+      if (mode === 0) {
+        const work = 100 * n;
+        const internal = 200 * n;
+        return draft(`A gas absorbs ${internal + work} J of heat and does ${work} J of work. Find its change in internal energy.`, internal, "J", `ΔU = Q − W = ${internal + work} − ${work}`);
+      }
+      if (mode === 1) {
+        const pressure = 100 + 20 * n;
+        const deltaVolume = 2 + n;
+        return draft(`A gas expands at constant pressure ${pressure} kPa by ${deltaVolume} L. Find the work done.`, pressure * deltaVolume, "J", `W = PΔV = ${pressure}(${deltaVolume})`);
+      }
+      if (mode === 2) {
+        const specificHeat = 400 + 100 * n;
+        const deltaT = 5 + n;
+        return draft(`${amount} kg of a substance with specific heat ${specificHeat} J kg⁻¹ K⁻¹ warms by ${deltaT} K. Find the heat absorbed.`, amount * specificHeat * deltaT, "J", `Q = mcΔT = ${amount}(${specificHeat})(${deltaT})`);
+      }
+      if (mode === 3) {
+        const p1 = 100 + 10 * n;
+        const t1 = 200 + 10 * n;
+        const t2 = t1 + 100;
+        return draft(`A fixed-volume gas has pressure ${p1} kPa at ${t1} K. Find its pressure at ${t2} K.`, p1 * t2 / t1, "kPa", `P₂ = P₁T₂/T₁ = ${p1}(${t2})/${t1}`);
+      }
+      if (mode === 4) {
+        const hot = 300 + 20 * n;
+        const cold = 200 + 10 * n;
+        return draft(`A Carnot engine operates between ${hot} K and ${cold} K. Find its maximum efficiency as a percentage.`, (1 - cold / hot) * 100, "%", `η = (1 − Tc/Th)×100 = (1 − ${cold}/${hot})×100`);
+      }
+      if (mode === 5) {
+        const moles = 1 + n / 10;
+        const ratio = 2;
+        return draft(`${moles} mol of an ideal gas expands reversibly and isothermally to twice its initial volume at ${temperature} K. Find the work in joules. Use R = 8.31 J mol⁻¹ K⁻¹.`, moles * 8.31 * temperature * Math.log(ratio), "J", `W = nRT ln(V₂/V₁) = ${moles}(8.31)(${temperature})ln2`);
+      }
+      if (mode === 6) {
+        const heat = 500 * n;
+        const internal = 200 * n;
+        return draft(`A gas receives ${heat} J of heat while its internal energy increases by ${internal} J. Find the work done by the gas.`, heat - internal, "J", `W = Q − ΔU = ${heat} − ${internal}`);
+      }
+      if (mode === 7) {
+        const mass = 0.5 * n;
+        const latentHeat = 200000;
+        return draft(`How much heat is needed to vaporize ${mass} kg of a liquid with latent heat ${latentHeat} J kg⁻¹?`, mass * latentHeat, "J", `Q = mL = ${mass}(${latentHeat})`);
+      }
+      if (mode === 8) {
+        const efficiency = 0.2 + 0.05 * (n % 5);
+        const inputHeat = 1000 * n;
+        return draft(`A heat engine absorbs ${inputHeat} J and has efficiency ${efficiency * 100}%. Find the work output.`, efficiency * inputHeat, "J", `W = ηQh = ${efficiency}(${inputHeat})`);
+      }
+      const gasConstant = 8.31;
+      return draft(`A ${n} mol ideal-gas sample has heat-capacity difference Cp − Cv = nR. Find the difference. Use R = ${gasConstant} J mol⁻¹ K⁻¹.`, n * gasConstant, "J K⁻¹", `Cp − Cv = nR = ${n}(${gasConstant})`);
+    }
+    case "Kinetic Theory of Gases": {
+      const temperature = 200 + 20 * n;
+      const molarMass = 0.004 * (1 + n / 10);
+      if (mode === 0) return draft(`Find the rms speed of a gas at ${temperature} K with molar mass ${molarMass} kg mol⁻¹. Use R = 8.31 J mol⁻¹ K⁻¹.`, Math.sqrt(3 * 8.31 * temperature / molarMass), "m s⁻¹", `crms = √(3RT/M) = √[3(8.31)(${temperature})/${molarMass}]`);
+      if (mode === 1) {
+        const rho = 1 + n / 10;
+        const rms = 300 + 20 * n;
+        return draft(`A gas has density ${rho} kg m⁻³ and rms speed ${rms} m s⁻¹. Find its pressure.`, rho * rms ** 2 / 3, "Pa", `P = ⅓ρcrms² = ⅓(${rho})(${rms})²`);
+      }
+      if (mode === 2) {
+        const moles = 1 + n / 5;
+        const degrees = 3 + (n % 4);
+        return draft(`${moles} mol of an ideal gas has ${degrees} active degrees of freedom at ${temperature} K. Use R = 8.31 J mol⁻¹ K⁻¹. Find its internal energy.`, degrees * moles * 8.31 * temperature / 2, "J", `U = f nRT/2 = ${degrees}(${moles})(8.31)(${temperature})/2`);
+      }
+      if (mode === 3) {
+        const degrees = 3 + n;
+        return draft(`An ideal gas has ${degrees} active degrees of freedom. Find γ = Cp/Cv.`, (degrees + 2) / degrees, "", `γ = (f + 2)/f = (${degrees} + 2)/${degrees}`);
+      }
+      if (mode === 4) return draft(`Find the mean translational kinetic energy per molecule at ${temperature} K. Use kB = 1.38×10⁻²³ J K⁻¹.`, 1.5 * 1.38e-23 * temperature, "J", `Kmean = 3kBT/2 = 1.5(1.38×10⁻²³)(${temperature})`);
+      if (mode === 5) {
+        const firstT = 200 + 20 * n;
+        const secondT = firstT * 2;
+        return draft(`An ideal gas warms from ${firstT} K to ${secondT} K. Find the ratio of its final to initial rms speed.`, Math.sqrt(secondT / firstT), "", `c₂/c₁ = √(T₂/T₁) = √(${secondT}/${firstT})`);
+      }
+      if (mode === 6) return draft(`Find the mean translational kinetic energy per mole at ${temperature} K. Use R = 8.31 J mol⁻¹ K⁻¹.`, 1.5 * 8.31 * temperature, "J mol⁻¹", `Kmean,mol = 3RT/2 = 1.5(8.31)(${temperature})`);
+      if (mode === 7) return draft(`Find the most probable speed of a gas at ${temperature} K with molar mass ${molarMass} kg mol⁻¹. Use R = 8.31 J mol⁻¹ K⁻¹.`, Math.sqrt(2 * 8.31 * temperature / molarMass), "m s⁻¹", `cmp = √(2RT/M) = √[2(8.31)(${temperature})/${molarMass}]`);
+      if (mode === 8) return draft(`Find the mean speed of a gas at ${temperature} K with molar mass ${molarMass} kg mol⁻¹. Use R = 8.31 J mol⁻¹ K⁻¹.`, Math.sqrt(8 * 8.31 * temperature / (Math.PI * molarMass)), "m s⁻¹", `cmean = √(8RT/πM) = √[8(8.31)(${temperature})/(π×${molarMass})]`);
+      const volume = 0.02 + n / 100;
+      const moles = 1 + n / 5;
+      return draft(`${moles} mol of ideal gas occupies ${volume} m³ at ${temperature} K. Find its pressure. Use R = 8.31 J mol⁻¹ K⁻¹.`, moles * 8.31 * temperature / volume, "Pa", `P = nRT/V = ${moles}(8.31)(${temperature})/${volume}`);
+    }
+    case "Oscillations and Waves": {
+      const mass = 0.2 + n / 10;
+      const spring = 20 + 5 * n;
+      const period = 0.2 + n / 10;
+      if (mode === 0) return draft(`A ${mass} kg mass is attached to a spring of constant ${spring} N m⁻¹. Find the oscillation period.`, 2 * Math.PI * Math.sqrt(mass / spring), "s", `T = 2π√(m/k) = 2π√(${mass}/${spring})`);
+      if (mode === 1) {
+        const length = 0.2 + n / 10;
+        return draft(`Find the period of a simple pendulum of length ${length} m. Take g = 10 m s⁻².`, 2 * Math.PI * Math.sqrt(length / g), "s", `T = 2π√(L/g) = 2π√(${length}/10)`);
+      }
+      if (mode === 2) {
+        const amplitude = 0.02 * n;
+        const omega = 2 * Math.PI / period;
+        return draft(`An oscillator has period ${period} s and amplitude ${amplitude} m. Find its maximum speed.`, omega * amplitude, "m s⁻¹", `vmax = ωA = (2π/${period})(${amplitude})`);
+      }
+      if (mode === 3) {
+        const amplitude = 0.01 * n;
+        const omega = 2 * Math.PI / period;
+        return draft(`An oscillator has period ${period} s and amplitude ${amplitude} m. Find its maximum acceleration.`, omega ** 2 * amplitude, "m s⁻²", `amax = ω²A = (2π/${period})²(${amplitude})`);
+      }
+      if (mode === 4) {
+        const amplitude = 0.02 * n;
+        return draft(`A ${mass} kg oscillator on a ${spring} N m⁻¹ spring has amplitude ${amplitude} m. Find its total energy.`, 0.5 * spring * amplitude ** 2, "J", `E = ½kA² = ½(${spring})(${amplitude})²`);
+      }
+      if (mode === 5) {
+        const frequency = 2 + n;
+        const wavelength = 0.5 + n / 10;
+        return draft(`A wave has frequency ${frequency} Hz and wavelength ${wavelength} m. Find its speed.`, frequency * wavelength, "m s⁻¹", `v = fλ = ${frequency}(${wavelength})`);
+      }
+      if (mode === 6) {
+        const tension = 10 + 5 * n;
+        const linearDensity = 0.01 * n;
+        return draft(`A stretched string has tension ${tension} N and linear density ${linearDensity} kg m⁻¹. Find the wave speed.`, Math.sqrt(tension / linearDensity), "m s⁻¹", `v = √(T/μ) = √(${tension}/${linearDensity})`);
+      }
+      if (mode === 7) {
+        const first = 100 + 10 * n;
+        const second = first + 3 + n;
+        return draft(`Two tuning forks have frequencies ${first} Hz and ${second} Hz. Find the beat frequency.`, Math.abs(second - first), "Hz", `fbeat = |f₂ − f₁| = |${second} − ${first}|`);
+      }
+      if (mode === 8) {
+        const waveSpeed = 300 + 20 * n;
+        const length = 0.5 + n / 10;
+        return draft(`An open pipe of length ${length} m contains air with sound speed ${waveSpeed} m s⁻¹. Find its fundamental frequency.`, waveSpeed / (2 * length), "Hz", `f₁ = v/(2L) = ${waveSpeed}/(2×${length})`);
+      }
+      const waveSpeed = 300 + 20 * n;
+      const length = 0.5 + n / 10;
+      return draft(`A pipe closed at one end has length ${length} m. If sound speed is ${waveSpeed} m s⁻¹, find its fundamental frequency.`, waveSpeed / (4 * length), "Hz", `f₁ = v/(4L) = ${waveSpeed}/(4×${length})`);
+    }
+  }
+}
+
+const jeeMainClass11PhysicsDifficultyGroups: QuestionBankItem[] = JEE_MAIN_CLASS11_CHAPTERS.flatMap(
+  ({ chapter, slug }) =>
+    (["BASIC", "MODERATE", "HARD"] as const).flatMap((difficulty) =>
+      createGroup(
+        {
+          exam: "JEE_MAIN",
+          academicClass: "CLASS_11",
+          chapter,
+          difficulty,
+          slug: `jee-main-class11-${slug}`,
+          numericPrecision: 3,
+        },
+        Array.from({ length: 50 }, (_, index) => class11PhysicsDraft(chapter, difficulty, index)),
+      ),
+    ),
+);
+
 // JEE Advanced has no official XI/XII split; its classes here use conventional chapter mapping.
 export const questionBank: QuestionBankItem[] = [
+  ...jeeMainClass11PhysicsDifficultyGroups,
   ...createGroup(
     {
       exam: "JEE_MAIN",
