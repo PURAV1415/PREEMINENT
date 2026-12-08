@@ -7,6 +7,21 @@ export function normalizeExamCode(exam: string): string {
   return exam.trim().toUpperCase();
 }
 
+export function normalizeDifficultyCode(difficulty: string): string {
+  switch (difficulty.trim().toUpperCase()) {
+    case "EASY":
+    case "BASIC":
+      return "BASIC";
+    case "MEDIUM":
+    case "MODERATE":
+      return "MODERATE";
+    case "HARD":
+      return "HARD";
+    default:
+      return difficulty.trim().toUpperCase();
+  }
+}
+
 export function getExamLabel(exam: string): string {
   switch (normalizeExamCode(exam)) {
     case "JEE_MAIN":

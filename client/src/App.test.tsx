@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readJson } from "./api";
-import { getExamLabel, normalizeExamCode } from "./exams";
+import { getExamLabel, normalizeDifficultyCode, normalizeExamCode } from "./exams";
+import { getNcertChapterInfo } from "./ncertChapters";
 
 describe("PREEMINENT client", () => {
   it("has a valid test harness", () => {
@@ -49,29 +50,26 @@ describe("PREEMINENT client", () => {
     const examParam = "MHT_CET";
     const difficultyParam = "MODERATE";
 
-    const difficulties = ["BASIC", "MODERATE", "HARD", "MOCK"].map((level) =>
-      level === "MOCK"
-        ? `/series?class=${classParam}&exam=${examParam}&type=mock`
-        : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level}`,
+    const difficulties = ["BASIC", "MODERATE", "HARD"].map(
+      (level) => `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level}`,
     );
     expect(difficulties).toEqual([
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=BASIC",
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE",
       "/subjects?class=CLASS_12&exam=MHT_CET&difficulty=HARD",
-      "/series?class=CLASS_12&exam=MHT_CET&type=mock",
     ]);
 
     const subjects = [
       { name: "Physics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Physics` },
       { name: "Chemistry", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Chemistry` },
       { name: "Mathematics", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&subject=Mathematics` },
-      { name: "Mock Test", path: `/series?class=${classParam}&exam=${examParam}&difficulty=${difficultyParam}&type=mock` },
+      { name: "Mock Test", path: `/series?class=${classParam}&exam=${examParam}&type=mock` },
     ];
 
     expect(subjects).toHaveLength(4);
     expect(subjects.map((s) => s.name)).toEqual(["Physics", "Chemistry", "Mathematics", "Mock Test"]);
     expect(subjects[0].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&subject=Physics");
-    expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&difficulty=MODERATE&type=mock");
+    expect(subjects[3].path).toBe("/series?class=CLASS_12&exam=MHT_CET&type=mock");
   });
 
   it("keeps JEE Main and JEE Advanced as distinct exam filters", () => {
@@ -80,5 +78,55 @@ describe("PREEMINENT client", () => {
     expect(normalizeExamCode("JEE_ADVANCED")).toBe("JEE_ADVANCED");
     expect(normalizeExamCode("JEE_MAIN")).not.toBe(normalizeExamCode("JEE_ADVANCED"));
     expect(getExamLabel("JEE_ADVANCED")).toBe("JEE Advanced");
+  });
+
+  it("normalizes legacy and current difficulty values to the same filter", () => {
+    expect(normalizeDifficultyCode("EASY")).toBe("BASIC");
+    expect(normalizeDifficultyCode("BASIC")).toBe("BASIC");
+    expect(normalizeDifficultyCode("MEDIUM")).toBe("MODERATE");
+    expect(normalizeDifficultyCode("MODERATE")).toBe("MODERATE");
+    expect(normalizeDifficultyCode("HARD")).toBe("HARD");
+  });
+
+  it("numbers and labels chapter tests using NCERT order", () => {
+    expect(
+      getNcertChapterInfo(
+        "CLASS_11",
+        "Physics",
+        "NEET UG Class 11 - Physics: Kinematics (HARD Chapter Preview)",
+      ),
+    ).toMatchObject({
+      first: 2,
+      last: 3,
+      displayName: "Chapters 2-3: Kinematics",
+    });
+  });
+
+  it("keeps topics outside that class's NCERT sequence unnumbered", () => {
+    expect(
+      getNcertChapterInfo(
+        "CLASS_11",
+        "Physics",
+        "NEET UG Class 11 - Physics: Electrostatics (HARD Chapter Preview)",
+      ),
+    ).toBeNull();
+  });
+
+  it("uses the current rationalised NCERT numbering", () => {
+    expect(
+      getNcertChapterInfo(
+        "CLASS_11",
+        "Mathematics",
+        "JEE Class 11 - Mathematics: Circle (MODERATE Chapter Preview)",
+      ),
+    ).toMatchObject({ first: 10, displayName: "Chapter 10: Circle" });
+
+    expect(
+      getNcertChapterInfo(
+        "CLASS_12",
+        "Chemistry",
+        "NEET UG Class 12 - Chemistry: Solutions (HARD Chapter Preview)",
+      ),
+    ).toMatchObject({ first: 1, displayName: "Chapter 1: Solutions" });
   });
 });

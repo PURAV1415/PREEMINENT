@@ -4,7 +4,8 @@ import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
-import { getExamLabel, normalizeExamCode } from "./exams";
+import { getExamLabel, normalizeDifficultyCode, normalizeExamCode } from "./exams";
+import { getNcertChapterInfo } from "./ncertChapters";
 
 const QpSetterPage = lazy(() => import("./pages/QpSetterPage"));
 
@@ -428,12 +429,6 @@ const DIFFICULTY_LEVELS = [
     tagline: "Challenging & rank-booster problems",
     icon: Flame,
   },
-  {
-    key: "MOCK",
-    name: "Mock",
-    tagline: "Full-length timed exam simulation",
-    icon: Award,
-  },
 ];
 
 function DifficultySelectionPage() {
@@ -481,20 +476,12 @@ function DifficultySelectionPage() {
         <div className="subject-cards-grid difficulty-cards-grid">
           {DIFFICULTY_LEVELS.map((level) => {
             const Icon = level.icon;
-            const targetPath =
-              level.key === "MOCK"
-                ? `/series?class=${classParam}&exam=${examParam}&type=mock`
-                : `/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`;
-            const ariaLabel =
-              level.key === "MOCK"
-                ? `${level.name} tests for ${displayClass} ${displayExam}`
-                : `${level.name} difficulty for ${displayClass} ${displayExam}`;
             return (
               <Link
-                to={targetPath}
+                to={`/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`}
                 key={level.key}
                 className="class-glow-card subject-glow-card"
-                aria-label={ariaLabel}
+                aria-label={`${level.name} difficulty for ${displayClass} ${displayExam}`}
               >
                 <div className="card-burst-accents left-burst" aria-hidden="true">
                   <span className="burst-dash" />
@@ -564,7 +551,7 @@ function SubjectSelectionPage() {
       name: "Mock Test",
       tagline: "Full-length timed exam simulation",
       icon: Award,
-      path: `/series?class=${classParam}&exam=${examParam}${diffQuery}&type=mock`,
+      path: `/series?class=${classParam}&exam=${examParam}&type=mock`,
     },
   ];
 
@@ -644,7 +631,7 @@ function SeriesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const displayTests = tests.filter((t) => {
+  const filteredTests = tests.filter((t) => {
     if (classFilter) {
       const c = classFilter.toLowerCase().replace("class_", "");
       const tc = (t.academicClass || "").toLowerCase().replace("class_", "");
@@ -653,16 +640,9 @@ function SeriesPage() {
     if (examFilter) {
       if (normalizeExamCode(t.exam) !== normalizeExamCode(examFilter)) return false;
     }
-    if (difficultyFilter && typeFilter?.toLowerCase() === "mock") {
-      const normalizeDifficulty = (d: string) => {
-        const up = d.toUpperCase();
-        if (up === "MEDIUM") return "MODERATE";
-        if (up === "EASY") return "BASIC";
-        return up;
-      };
-      if (normalizeDifficulty(t.difficulty || "MODERATE") !== normalizeDifficulty(difficultyFilter)) {
-        return false;
-      }
+    if (difficultyFilter) {
+      const testDiff = normalizeDifficultyCode(t.difficulty || "MODERATE");
+      if (testDiff !== normalizeDifficultyCode(difficultyFilter)) return false;
     }
     if (subjectFilter) {
       const sf = subjectFilter.toLowerCase();
@@ -685,6 +665,69 @@ function SeriesPage() {
       }
     }
     return true;
+  });
+  const testsByCanonicalName = new Map<string, (typeof tests)[number]>();
+  for (const test of filteredTests) {
+    const difficulty = normalizeDifficultyCode(test.difficulty || "MODERATE");
+    const canonicalName = test.name.replace(/\((?:EASY|BASIC|MEDIUM|MODERATE|HARD)\b/i, "(");
+    const key = [
+      normalizeExamCode(test.exam),
+      test.academicClass,
+      test.subject?.name ?? "",
+      difficulty,
+      canonicalName,
+    ].join("|");
+    const existing = testsByCanonicalName.get(key);
+    const hasMoreQuestions = !existing || test._count.questions > existing._count.questions;
+    const isCanonicalDifficulty = test.difficulty?.toUpperCase() === difficulty;
+    const existingIsCanonicalDifficulty = existing?.difficulty?.toUpperCase() === difficulty;
+    const sameCountHasCanonicalDifficulty =
+      existing &&
+      test._count.questions === existing._count.questions &&
+      isCanonicalDifficulty &&
+      !existingIsCanonicalDifficulty;
+    if (hasMoreQuestions || sameCountHasCanonicalDifficulty) {
+      testsByCanonicalName.set(key, test);
+    }
+  }
+  const difficultySortOrder = (difficulty: string) => {
+    switch (normalizeDifficultyCode(difficulty)) {
+      case "BASIC":
+        return 0;
+      case "MODERATE":
+        return 1;
+      case "HARD":
+        return 2;
+      default:
+        return 3;
+    }
+  };
+  const displayTests = [...testsByCanonicalName.values()].sort((a, b) => {
+    const examDifference = normalizeExamCode(a.exam).localeCompare(normalizeExamCode(b.exam));
+    if (examDifference !== 0) return examDifference;
+
+    const classA = Number(a.academicClass.match(/\d+/)?.[0] ?? 0);
+    const classB = Number(b.academicClass.match(/\d+/)?.[0] ?? 0);
+    if (classA !== classB) return classA - classB;
+
+    const subjectDifference = (a.subject?.name ?? "").localeCompare(b.subject?.name ?? "");
+    if (subjectDifference !== 0) return subjectDifference;
+
+    const chapterA = getNcertChapterInfo(a.academicClass, a.subject?.name ?? "", a.name);
+    const chapterB = getNcertChapterInfo(b.academicClass, b.subject?.name ?? "", b.name);
+    if (chapterA && chapterB) {
+      const chapterDifference = chapterA.first - chapterB.first || chapterA.last - chapterB.last;
+      if (chapterDifference !== 0) return chapterDifference;
+    } else if (chapterA || chapterB) {
+      return chapterA ? -1 : 1;
+    }
+
+    const difficultyDifference =
+      difficultySortOrder(a.difficulty || "MODERATE") -
+      difficultySortOrder(b.difficulty || "MODERATE");
+    if (difficultyDifference !== 0) return difficultyDifference;
+
+    return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   });
 
   const hasFilter = Boolean(classFilter || examFilter || difficultyFilter || subjectFilter || typeFilter);
@@ -751,10 +794,10 @@ function SeriesPage() {
           {displayTests.map((test) => (
             <article className="series-card" key={test.id}>
               <span className="series-tag">
-                {test.exam.replaceAll("_", " ")} · {(test.difficulty || "MODERATE").charAt(0) + (test.difficulty || "MODERATE").slice(1).toLowerCase()}
+                {test.exam.replaceAll("_", " ")} · {normalizeDifficultyCode(test.difficulty || "MODERATE").charAt(0) + normalizeDifficultyCode(test.difficulty || "MODERATE").slice(1).toLowerCase()}
               </span>
               {test.subscriptionRequired && <span className="series-tag">Premium required</span>}
-              <h2>{test.name}</h2>
+              <h2>{getNcertChapterInfo(test.academicClass, test.subject?.name ?? "", test.name)?.displayName ?? test.name}</h2>
               {test.description && <p>{test.description}</p>}
               {test.subscriptionRequired && (
                 <p>
