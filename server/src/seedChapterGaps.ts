@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { jeeAdvancedChemistryGapsBank } from "./questionBanks/jeeAdvancedChemistryGaps.js";
+import { jeeAdvancedMathGapsBank } from "./questionBanks/jeeAdvancedMathGaps.js";
 import { jeeAdvancedPhysicsGapsBank } from "./questionBanks/jeeAdvancedPhysicsGaps.js";
 import { jeeMainChemistryGapsBank } from "./questionBanks/jeeMainChemistryGaps.js";
 import { jeeMainChemistryRemainingGaps } from "./questionBanks/jeeMainChemistryRemainingGaps.js";
@@ -268,6 +269,7 @@ async function main() {
 
   const allQuestions = [
     ...jeeAdvancedChemistryGapsBank,
+    ...jeeAdvancedMathGapsBank,
     ...jeeAdvancedPhysicsGapsBank,
     ...mhtCetChapterGaps,
     ...jeeMainChemistryGapsBank,

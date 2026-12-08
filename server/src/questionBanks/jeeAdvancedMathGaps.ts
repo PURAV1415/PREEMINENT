@@ -453,7 +453,7 @@ function question(spec: ChapterSpec, i: number, tier: number): McqDraft {
         case 5: return numeric(chapter, `Find (1,2,3)·(2,${v},1).`, 5 + 2 * v, i, `Compute 1·2+2·${v}+3·1.`);
         case 6: return numeric(chapter, `Find the area of the parallelogram spanned by (1,0,0) and (0,${v + 1},0).`, v + 1, i, `Area equals the magnitude of their cross product.`);
         case 7: return numeric(chapter, `Find the volume of the parallelepiped with edges (1,0,0),(0,1,0),(0,0,${v + 2}).`, v + 2, i, `The absolute scalar triple product is the volume.`);
-        case 8: return numeric(chapter, `For nonzero vectors a,b with a·b=0, find cos of their angle.`, 0, i, `cos θ=(a·b)/(|a||b|)=0.`);
+        case 8: return numeric(chapter, `For nonzero vectors a,b with |a|=${v}, |b|=${v + 1} and a·b=0, find cos of their angle.`, 0, i, `cos θ=(a·b)/(|a||b|)=0.`);
         default: return numeric(chapter, `If a=(1,2,0), b=(0,${v},0), find the z-component of a×b.`, v, i, `The z-component is aₓbᵧ−aᵧbₓ=${v}.`);
       }
     }
@@ -463,9 +463,9 @@ function question(spec: ChapterSpec, i: number, tier: number): McqDraft {
         case 0: return numeric(chapter, `Find the distance from (0,0,0) to (${a},0,0).`, a, i, `The distance is the absolute x-coordinate.`);
         case 1: return numeric(chapter, `Find the direction cosine along x for direction ratios (${a},0,0).`, 1, i, `Divide the x-ratio by √(a²)=a.`);
         case 2: return numeric(chapter, `Find the distance of (${a},0,0) from the plane x=0.`, a, i, `Distance to x=0 is |${a}|.`);
-        case 3: return numeric(chapter, `Find the angle in degrees between planes x=0 and y=0.`, 90, i, `Their normals are perpendicular.`);
+        case 3: return numeric(chapter, `Find the angle in degrees between planes x=${v} and y=${v + 1}.`, 90, i, `Their normals are perpendicular.`);
         case 4: return numeric(chapter, `Find the distance from (${a},2,0) to the plane x=0.`, a, i, `Distance=|x| for plane x=0.`);
-        case 5: return numeric(chapter, `Find the angle in degrees between line direction (1,0,0) and plane z=0.`, 0, i, `The line is parallel to the plane.`);
+        case 5: return numeric(chapter, `Find the angle in degrees between line direction (${v},0,0) and plane z=${v}.`, 0, i, `The line is parallel to the plane.`);
         case 6: return numeric(chapter, `Find the shortest distance between parallel lines (x,0,0) and (x,${a},0).`, a, i, `Their constant separation is ${a}.`);
         case 7: return numeric(chapter, `Find the x-coordinate where line (x,y,z)=(0,${a},1)+t(1,0,0) meets plane x=${v}.`, v, i, `The line's x-coordinate is t; set t=${v}.`);
         case 8: return numeric(chapter, `Find the distance between points (1,2,3) and (1,2,${3 + a}).`, a, i, `Only their z-coordinates differ.`);
@@ -475,19 +475,19 @@ function question(spec: ChapterSpec, i: number, tier: number): McqDraft {
     case "PROB_XII": {
       const p = (v + 1) / 10;
       switch (mode) {
-        case 0: return numeric(chapter, `If P(A)=1/2, P(B|A)=1/3, find P(A∩B).`, 1 / 6, i, `P(A∩B)=P(A)P(B|A).`);
-        case 1: return numeric(chapter, `Independent events have probabilities 1/2 and 1/3. Find P(both).`, 1 / 6, i, `For independent events, multiply probabilities.`);
+        case 0: return numeric(chapter, `If P(A)=1/${v + 1}, P(B|A)=1/${tier + 2}, find P(A∩B).`, 1 / ((v + 1) * (tier + 2)), i, `P(A∩B)=P(A)P(B|A).`);
+        case 1: return numeric(chapter, `Independent events have probabilities 1/${v + 1} and 1/${tier + 3}. Find P(both).`, 1 / ((v + 1) * (tier + 3)), i, `For independent events, multiply probabilities.`);
         case 2: return numeric(chapter, `A fair coin is tossed ${v + 2} times. Find P(exactly one head).`, (v + 2) / 2 ** (v + 2), i, `Choose the head position: C(n,1)/2^n.`);
         case 3: return numeric(chapter, `A Bernoulli variable is 1 with probability ${clean(p)}. Find its mean.`, p, i, `E(X)=p for a Bernoulli variable.`);
         case 4: return numeric(chapter, `A Bernoulli variable has success probability ${clean(p)}. Find its variance.`, p * (1 - p), i, `Var(X)=p(1−p).`);
-        case 5: return numeric(chapter, `A disease affects 1/10 of people. Test sensitivity is 9/10; false-positive rate is 1/10. Find P(positive).`, 9 / 100 + 9 / 100, i, `P(+)=P(+|D)P(D)+P(+|not D)P(not D).`);
+        case 5: return numeric(chapter, `A disease affects 1/10 of ${v * 100} people. Test sensitivity is 9/10; false-positive rate is 1/10. Find P(positive).`, 9 / 100 + 9 / 100, i, `P(+)=P(+|D)P(D)+P(+|not D)P(not D).`);
         case 6: {
           const q = (tier + 1) / 4;
           return numeric(chapter, `If independent events have P(A)=${clean(p)} and P(B)=${clean(q)}, find P(A∪B).`, p + q - p * q, i, `P(A∪B)=P(A)+P(B)−P(A)P(B).`);
         }
         case 7: return numeric(chapter, `A binomial variable has n=${v + 2}, p=1/2. Find its mean.`, (v + 2) / 2, i, `The binomial mean is np.`);
         case 8: return numeric(chapter, `A binomial variable has n=${v + 2}, p=1/2. Find its variance.`, (v + 2) / 4, i, `The binomial variance is np(1−p).`);
-        default: return numeric(chapter, `If P(A)=1/3, P(B)=1/2 and P(A∩B)=1/6, find P(A|B).`, 1 / 3, i, `P(A|B)=P(A∩B)/P(B).`);
+        default: return numeric(chapter, `If P(A)=1/${v + 2}, P(B)=1/2 and P(A∩B)=1/${2 * (v + 2)}, find P(A|B).`, 1 / (v + 2), i, `P(A|B)=P(A∩B)/P(B).`);
       }
     }
     default:
