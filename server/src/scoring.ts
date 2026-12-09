@@ -5,10 +5,22 @@ export type AnswerGrade = {
   awardedMarks: number;
 };
 
+function parseNumeric(text: string): number | null {
+  const number = Number(text);
+  if (text !== "" && Number.isFinite(number)) return number;
+  const fraction = text.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+  if (fraction) {
+    const numerator = Number(fraction[1]);
+    const denominator = Number(fraction[2]);
+    if (denominator !== 0) return numerator / denominator;
+  }
+  return null;
+}
+
 function normalizeValue(value: unknown): string {
   const text = String(value).trim();
-  const number = Number(text);
-  return text !== "" && Number.isFinite(number) ? `num:${number}` : text.toUpperCase();
+  const number = parseNumeric(text);
+  return number !== null ? `num:${number}` : text.toUpperCase();
 }
 
 function answerValues(value: unknown): string[] {
@@ -46,7 +58,12 @@ export function gradeAnswer(
     const submittedSet = new Set(submitted);
     const selectedIncorrectOption = [...submittedSet].some((option) => !expectedSet.has(option));
     if (selectedIncorrectOption) {
-      return { isAttempted: true, isCorrect: false, isPartiallyCorrect: false, awardedMarks: -negativeMarks };
+      return {
+        isAttempted: true,
+        isCorrect: false,
+        isPartiallyCorrect: false,
+        awardedMarks: negativeMarks === 0 ? 0 : -negativeMarks,
+      };
     }
 
     const selectedCorrectCount = [...submittedSet].filter((option) => expectedSet.has(option)).length;
@@ -70,6 +87,6 @@ export function gradeAnswer(
     isAttempted: true,
     isCorrect,
     isPartiallyCorrect: false,
-    awardedMarks: isCorrect ? marks : -negativeMarks,
+    awardedMarks: isCorrect ? marks : negativeMarks === 0 ? 0 : -negativeMarks,
   };
 }

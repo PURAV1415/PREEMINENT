@@ -16,7 +16,8 @@
     "seed:starter-tests": "tsx src/seedStarterTests.ts",
     "seed:jee-chapter-bank": "tsx src/seedJeeChapterBank.ts",
     "seed:all-banks": "tsx src/seedAllBanks.ts",
-    "seed:chapter-gaps": "tsx src/seedChapterGaps.ts"
+    "seed:chapter-gaps": "tsx src/seedChapterGaps.ts",
+    "seed:class11-jee-physics-basic": "tsx src/seedClass11JeeMainPhysicsBasic.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.1",

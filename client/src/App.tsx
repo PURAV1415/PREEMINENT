@@ -910,6 +910,7 @@ function TestPage() {
   const [current, setCurrent] = useState(0);
   const [result, setResult] = useState<TestResult | null>(null);
   const [showReview, setShowReview] = useState(false);
+  const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     fetch(`${apiUrl}/tests/${id}`, { credentials: "include" })
@@ -946,6 +947,7 @@ function TestPage() {
     setInstructions(data.test!.instructions);
     setQuestions(data.questions ?? []);
     setAnswers(data.answers ?? {});
+    setMarkedForReview({});
     setStarted(true);
     setLoading(false);
   }
@@ -1012,6 +1014,10 @@ function TestPage() {
   function clearCurrentAnswer() {
     if (!question) return;
     void saveAnswer(question.id, null);
+  }
+
+  function toggleMarkedForReview(questionId: string) {
+    setMarkedForReview((current) => ({ ...current, [questionId]: !current[questionId] }));
   }
 
   function isAnswered(qId: string) {
@@ -1148,6 +1154,7 @@ function TestPage() {
   }
 
   const answeredCount = Object.keys(answers).filter((k) => isAnswered(k)).length;
+  const markedCount = questions.filter((item) => markedForReview[item.id]).length;
 
   return (
     <div className="test-runner">
@@ -1172,8 +1179,8 @@ function TestPage() {
       <main className="test-runner-main">
         <aside className="question-palette">
           <h3>Questions</h3>
-          <div style={{ fontSize: "12px", color: "#60708f", marginBottom: "10px" }}>Answered: {answeredCount}/{questions.length}</div>
-          <div>{questions.map((item, index) => <button key={item.id} type="button" className={`${current === index ? "active " : ""}${isAnswered(item.id) ? "answered" : ""}`} onClick={() => setCurrent(index)}>{index + 1}</button>)}</div>
+          <div style={{ fontSize: "12px", color: "#60708f", marginBottom: "10px" }}>Answered: {answeredCount}/{questions.length} · Marked: {markedCount}</div>
+          <div>{questions.map((item, index) => <button key={item.id} type="button" className={`${current === index ? "active " : ""}${isAnswered(item.id) ? "answered " : ""}${markedForReview[item.id] ? "marked" : ""}`} onClick={() => setCurrent(index)}>{index + 1}</button>)}</div>
           <button
             type="button"
             className="button button-small"
@@ -1217,8 +1224,11 @@ function TestPage() {
             </div>
           )}
           <div className="question-actions" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "24px" }}>
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               <button type="button" className="button button-secondary" disabled={current === 0} onClick={() => setCurrent((index) => Math.max(0, index - 1))}>Previous</button>
+              <button type="button" className="button button-secondary" onClick={() => toggleMarkedForReview(question.id)}>
+                {markedForReview[question.id] ? "Unmark Review" : "Mark for Review"}
+              </button>
               {isAnswered(question.id) && (
                 <button type="button" className="text-link" style={{ color: "#ba3d3d", marginLeft: "12px" }} onClick={clearCurrentAnswer}>
                   Clear response

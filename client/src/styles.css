@@ -1507,6 +1507,12 @@ footer .brand {
   color: #e9d5ff;
 }
 
+.question-palette button.marked {
+  border-color: #fbbf24;
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+}
+
 .question-meta {
   display: flex;
   justify-content: space-between;

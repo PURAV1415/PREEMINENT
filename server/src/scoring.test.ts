@@ -22,4 +22,11 @@ describe("gradeAnswer", () => {
     expect(gradeAnswer("MCQ", "B", "A", 4, 1).awardedMarks).toBe(-1);
     expect(gradeAnswer("NUMERIC", "2", "2.0", 4, 1).awardedMarks).toBe(4);
   });
+
+  it("treats fractional answer keys as their decimal equivalents", () => {
+    expect(gradeAnswer("NUMERIC", "1/4", "0.25", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "1/2", "0.5", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "1/4", "1/4", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "1/4", "0.2", 4, 0).awardedMarks).toBe(0);
+  });
 });
