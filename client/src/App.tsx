@@ -4,6 +4,7 @@ import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
+import { PREMIUM_ENABLED } from "./config";
 import { getExamLabel, normalizeDifficultyCode, normalizeExamCode } from "./exams";
 import { getNcertChapterInfo } from "./ncertChapters";
 
@@ -271,8 +272,8 @@ export function App() {
         }
       />
       <Route path="/teacher" element={<Navigate to="/qp-setter" replace />} />
-      <Route path="/pricing" element={<PageShell title="Pricing"><PricingPage /></PageShell>} />
-      <Route path="/payment-status" element={<PageShell title="Payment Status"><PaymentStatusPage /></PageShell>} />
+      <Route path="/pricing" element={PREMIUM_ENABLED ? <PageShell title="Pricing"><PricingPage /></PageShell> : <Navigate to="/series" replace />} />
+      <Route path="/payment-status" element={PREMIUM_ENABLED ? <PageShell title="Payment Status"><PaymentStatusPage /></PageShell> : <Navigate to="/series" replace />} />
       <Route path="/about" element={<PageShell title="About"><SimplePage title="About PREEMINENT" text="Structured practice and honest performance insights for competitive exam preparation." /></PageShell>} />
       <Route path="/contact" element={<PageShell title="Contact"><SimplePage title="Contact" text="Configure a support address and contact workflow before production launch." /></PageShell>} />
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -297,7 +298,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           <Link className="nav-login" to="/login">Log in</Link>
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
-          <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
+          {PREMIUM_ENABLED && <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>}
         </nav>
       </header>
 
@@ -338,7 +339,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
           <div className="approach-points"><div><span>01</span><h3>Practice with purpose</h3><p>Exam-style tests built around the concepts that matter most.</p></div><div><span>02</span><h3>Measure what matters</h3><p>Know your speed, accuracy, and chapter-level performance.</p></div><div><span>03</span><h3>Improve every day</h3><p>Use your data to focus your time where it creates the biggest gains.</p></div></div>
         </section>
 
-        <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Cashfree Hosted Checkout.</p><Link className="button" to="/pricing">Purchase now <ArrowRight size={17} /></Link></div></section>
+        {PREMIUM_ENABLED && <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Cashfree Hosted Checkout.</p><Link className="button" to="/pricing">Purchase now <ArrowRight size={17} /></Link></div></section>}
       </main>
       <footer>
         <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
@@ -371,7 +372,7 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
         <nav className="main-nav">
           <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
-          <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>
+          {PREMIUM_ENABLED && <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>}
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           {currentUser ? (
@@ -823,10 +824,10 @@ function SeriesPage() {
                   ? "Mock Test"
                   : normalizeDifficultyCode(test.difficulty || "MODERATE").charAt(0) + normalizeDifficultyCode(test.difficulty || "MODERATE").slice(1).toLowerCase()}
               </span>
-              {test.subscriptionRequired && <span className="series-tag">Premium required</span>}
+              {PREMIUM_ENABLED && test.subscriptionRequired && <span className="series-tag">Premium required</span>}
               <h2>{getNcertChapterInfo(test.academicClass, test.subject?.name ?? "", test.name)?.displayName ?? test.name}</h2>
               {test.description && <p>{test.description}</p>}
-              {test.subscriptionRequired && (
+              {PREMIUM_ENABLED && test.subscriptionRequired && (
                 <p>
                   Requires an active subscription. <Link className="text-link" to="/pricing">View Premium plan</Link>
                 </p>
@@ -1377,7 +1378,7 @@ function DashboardPage() {
         <article className="metric-card"><span>Available tests</span><strong>{metrics.availableTests}</strong></article>
         <article className="metric-card"><span>Completed tests</span><strong>{metrics.completedTests}</strong></article>
         <article className="metric-card"><span>Average score</span><strong>{metrics.averageScore}</strong></article>
-        <article className="metric-card"><span>Subscription</span><strong>{metrics.subscription}</strong></article>
+        {PREMIUM_ENABLED && <article className="metric-card"><span>Subscription</span><strong>{metrics.subscription}</strong></article>}
       </section>
 
       <section className="content-card">

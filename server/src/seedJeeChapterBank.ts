@@ -181,7 +181,7 @@ function testIdentity(group: ChapterGroup, subjectId: string, chapterId: string)
     name: `${examLabel} ${classLabel} - ${group.subject}: ${group.chapter} (${group.difficulty} Chapter Test)`,
     description: `Complete 50-question ${group.chapter} test at ${group.difficulty.toLowerCase()} difficulty.`,
     instructions: "50 questions. Marking is determined by the individual questions.",
-    subscriptionRequired: true,
+    subscriptionRequired: group.subject !== "Physics",
   };
 }
 

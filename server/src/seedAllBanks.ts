@@ -152,6 +152,7 @@ async function main() {
       type: "PRACTICE" | "MOCK";
       durationMinutes: number;
       subjectId: string | null;
+      subscriptionRequired: boolean;
       questionIds: string[];
     };
 
@@ -183,6 +184,7 @@ async function main() {
         type: "PRACTICE",
         durationMinutes: 100,
         subjectId,
+        subscriptionRequired: first.subject !== "Physics",
         questionIds: items.map((q) => q.id),
       });
     }
@@ -218,6 +220,7 @@ async function main() {
         type: "PRACTICE",
         durationMinutes: first.exam === "MHT_CET" && first.subject === "Mathematics" ? 90 : 60,
         subjectId,
+        subscriptionRequired: first.subject !== "Physics",
         questionIds: items.map((q) => q.id),
       });
     }
@@ -256,6 +259,7 @@ async function main() {
         type: "PRACTICE",
         durationMinutes: Math.max(5, questionIds.length * 2),
         subjectId,
+        subscriptionRequired: first.subject !== "Physics",
         questionIds,
       });
     }
@@ -313,6 +317,7 @@ async function main() {
         type: "MOCK",
         durationMinutes: exam === "MHT_CET" ? 90 : 180,
         subjectId: null,
+        subscriptionRequired: true,
         questionIds: combined.map((q) => q.id),
       });
     }
@@ -415,7 +420,7 @@ async function main() {
           status: "PUBLISHED",
           durationMinutes: t.durationMinutes,
           maxAttempts: 5,
-          subscriptionRequired: true,
+          subscriptionRequired: t.subscriptionRequired,
           subjectId: t.subjectId,
         })),
         skipDuplicates: true,
@@ -429,6 +434,23 @@ async function main() {
         })),
       );
       await prisma.testQuestion.createMany({ data: tqRows, skipDuplicates: true });
+    }
+
+    // Physics tests are always free: clear the premium flag on any existing ones too.
+    const physicsSubjectIds = [
+      ...new Set(
+        allQuestions
+          .filter((q) => q.subject === "Physics")
+          .map((q) => subjectMap.get(`${q.exam}:${q.subject}`))
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (physicsSubjectIds.length > 0) {
+      const clearedPremium = await prisma.test.updateMany({
+        where: { subjectId: { in: physicsSubjectIds }, subscriptionRequired: true },
+        data: { subscriptionRequired: false },
+      });
+      console.log(`Cleared premium requirement on ${clearedPremium.count} Physics test(s).`);
     }
 
     for (const test of staleTests) {

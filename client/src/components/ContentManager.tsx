@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { readJson } from "../api";
+import { PREMIUM_ENABLED } from "../config";
 
 export type ManagedTest = {
   id: string;
@@ -256,7 +257,7 @@ export function ContentManager({
           <label>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="1440" required /></label>
           <label>Max attempts<input name="maxAttempts" type="number" min="1" max="100" defaultValue="1" /></label>
           <label>Description<textarea name="description" rows={3} /></label>
-          <label><input name="subscriptionRequired" type="checkbox" /> Subscription required</label>
+          {PREMIUM_ENABLED && <label><input name="subscriptionRequired" type="checkbox" /> Subscription required</label>}
           <button className="button" type="submit">Create test</button>
         </form>
 
@@ -394,9 +395,11 @@ export function ContentManager({
                     <input name="maxAttempts" type="number" min="1" max="100" defaultValue={test.maxAttempts ?? 1} />
                   </label>
                   <label>Description<textarea name="description" rows={2} defaultValue={test.description ?? ""} /></label>
-                  <label>
-                    <input name="subscriptionRequired" type="checkbox" defaultChecked={Boolean(test.subscriptionRequired)} /> Subscription required
-                  </label>
+                  {PREMIUM_ENABLED && (
+                    <label>
+                      <input name="subscriptionRequired" type="checkbox" defaultChecked={Boolean(test.subscriptionRequired)} /> Subscription required
+                    </label>
+                  )}
                   <button className="button" type="submit">Save changes</button>
                 </form>
               )}

@@ -20,6 +20,21 @@ import {
   verifyCashfreeWebhookSignature,
 } from "./cashfree.js";
 
+// Premium/membership is temporarily disabled so every test is free.
+// Flip this back to true to re-enable subscriptions and payments.
+const PREMIUM_ENABLED = false;
+
+// Physics tests are always free. This guards against older database rows that
+// still carry subscriptionRequired: true.
+function isPremiumRequired(test: {
+  subscriptionRequired: boolean;
+  subject?: { name: string | null } | null;
+}): boolean {
+  if (!PREMIUM_ENABLED) return false;
+  if (test.subject?.name === "Physics") return false;
+  return test.subscriptionRequired;
+}
+
 const env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -305,7 +320,7 @@ app.get("/api/user/dashboard", async (request, response, next) => {
         availableTests: availableTestsCount,
         completedTests: completedAttempts.length,
         averageScore: avgScore !== null ? `${avgScore}%` : "--",
-        subscription: activeSubscription ? "Active Premium" : "Free Trial",
+        subscription: PREMIUM_ENABLED ? (activeSubscription ? "Active Premium" : "Free Trial") : "Free",
       },
       recentAttempts: attempts.map((a) => ({
         id: a.id,
@@ -614,7 +629,9 @@ app.get("/api/tests", async (_request, response) => {
     include: { subject: true, _count: { select: { questions: true } } },
     orderBy: { createdAt: "desc" },
   });
-  response.json({ tests });
+  response.json({
+    tests: tests.map((test) => ({ ...test, subscriptionRequired: isPremiumRequired(test) })),
+  });
 });
 
 app.get("/api/tests/:id", async (request, response) => {
@@ -626,7 +643,7 @@ app.get("/api/tests/:id", async (request, response) => {
     response.status(404).json({ error: "Test not found." });
     return;
   }
-  response.json({ test });
+  response.json({ test: { ...test, subscriptionRequired: isPremiumRequired(test) } });
 });
 
 app.post("/api/tests/:id/start", async (request, response, next) => {
@@ -639,6 +656,7 @@ app.post("/api/tests/:id/start", async (request, response, next) => {
     const test = await prisma.test.findFirst({
       where: { id: request.params.id, status: { in: ["PUBLISHED", "ACTIVE"] } },
       include: {
+        subject: { select: { name: true } },
         questions: {
           include: {
             question: {
@@ -657,7 +675,7 @@ app.post("/api/tests/:id/start", async (request, response, next) => {
       response.status(404).json({ error: "Test not found." });
       return;
     }
-    if (test.subscriptionRequired) {
+    if (isPremiumRequired(test)) {
       const subscription = await prisma.subscription.findFirst({
         where: { userId: user.id, status: "ACTIVE", endsAt: { gt: new Date() } },
       });
@@ -950,6 +968,11 @@ app.post("/api/payments/create-order", async (request, response, next) => {
       return;
     }
 
+    if (!PREMIUM_ENABLED) {
+      response.status(503).json({ error: "Premium purchases are currently disabled. All tests are free." });
+      return;
+    }
+
     const config = getCashfreeConfig();
     if (!config) {
       response.status(503).json({ error: "Payment gateway is not configured." });
@@ -1012,6 +1035,11 @@ app.get("/api/payments/verify/:orderId", async (request, response, next) => {
     const user = await authenticated(request);
     if (!user) {
       response.status(401).json({ error: "Please log in to verify your payment." });
+      return;
+    }
+
+    if (!PREMIUM_ENABLED) {
+      response.status(503).json({ error: "Premium purchases are currently disabled. All tests are free." });
       return;
     }
 
@@ -1103,6 +1131,11 @@ app.get("/api/payments/verify/:orderId", async (request, response, next) => {
 
 app.post("/api/payments/webhook", async (request, response, next) => {
   try {
+    if (!PREMIUM_ENABLED) {
+      response.status(503).json({ error: "Premium purchases are currently disabled." });
+      return;
+    }
+
     const config = getCashfreeConfig();
     if (!config) {
       response.status(503).json({ error: "Payment gateway is not configured." });

@@ -14,7 +14,7 @@ const SUBJECT = "Physics" as const;
 const DIFFICULTY = "BASIC" as const;
 const DB_DIFFICULTY = "EASY" as const;
 const DURATION_MINUTES = 60;
-const SUBSCRIPTION_REQUIRED = true;
+const SUBSCRIPTION_REQUIRED = false;
 
 function stableId(prefix: string, identity: string, len = 24): string {
   const hash = createHash("sha256").update(identity).digest("hex").slice(0, len);
