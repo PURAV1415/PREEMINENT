@@ -254,7 +254,8 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/home" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
       <Route path="/difficulty" element={<PageShell title="Difficulty Level"><DifficultySelectionPage /></PageShell>} />
       <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
       <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
@@ -276,7 +277,7 @@ export function App() {
       <Route path="/payment-status" element={PREMIUM_ENABLED ? <PageShell title="Payment Status"><PaymentStatusPage /></PageShell> : <Navigate to="/series" replace />} />
       <Route path="/about" element={<PageShell title="About"><SimplePage title="About PREEMINENT" text="Structured practice and honest performance insights for competitive exam preparation." /></PageShell>} />
       <Route path="/contact" element={<PageShell title="Contact"><SimplePage title="Contact" text="Configure a support address and contact workflow before production launch." /></PageShell>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }
