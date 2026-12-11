@@ -1,7 +1,7 @@
 import { load } from "@cashfreepayments/cashfree-js";
 import { ArrowRight, Atom, Award, BarChart3, BookOpen, Calculator, CheckCircle2, Dna, Flame, FlaskConical, Gauge, GraduationCap, Home as HomeIcon, Layers, Menu, ShieldCheck, ShoppingCart, Sparkles, X } from "lucide-react";
 import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
 import { PREMIUM_ENABLED } from "./config";
@@ -14,10 +14,8 @@ const exams = ["JEE Main", "JEE Advanced", "MHT-CET", "NEET UG"];
 const tracks = [
   { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/difficulty?class=CLASS_11&exam=JEE" },
   { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/difficulty?class=CLASS_11&exam=MHT_CET" },
-  { title: "Class 11 — NEET UG", description: "Strengthen NCERT concepts for medical entrance.", icon: Dna, path: "/difficulty?class=CLASS_11&exam=NEET_UG" },
   { title: "Class 12 — JEE", description: "Simulate the pressure of the real examination.", icon: BarChart3, path: "/difficulty?class=CLASS_12&exam=JEE" },
   { title: "Class 12 — MHT-CET", description: "Turn preparation into measurable progress.", icon: ShieldCheck, path: "/difficulty?class=CLASS_12&exam=MHT_CET" },
-  { title: "Class 12 — NEET UG", description: "Master high-yield PCB questions for NEET.", icon: Dna, path: "/difficulty?class=CLASS_12&exam=NEET_UG" },
 ];
 
 export function BrandLogo() {
@@ -165,52 +163,6 @@ export function ChooseYourClass() {
             <ShieldCheck size={46} strokeWidth={2.2} />
           </div>
         </Link>
-
-        {/* Card 5: 11th NEET UG */}
-        <Link to="/difficulty?class=CLASS_11&exam=NEET_UG" className="class-glow-card" aria-label="Class 11th NEET UG">
-          <div className="card-burst-accents left-burst" aria-hidden="true">
-            <span className="burst-dash" />
-            <span className="burst-dash" />
-            <span className="burst-dash" />
-          </div>
-          <div className="card-inner-glow" />
-          <div className="class-number-wrap">
-            <span className="class-number">11</span>
-            <span className="class-th">th</span>
-          </div>
-          <div className="card-swoosh-wrap">
-            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
-              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="class-pill-badge">11th NEET UG</div>
-          <div className="class-card-icon">
-            <Dna size={46} strokeWidth={2.2} />
-          </div>
-        </Link>
-
-        {/* Card 6: 12th NEET UG */}
-        <Link to="/difficulty?class=CLASS_12&exam=NEET_UG" className="class-glow-card" aria-label="Class 12th NEET UG">
-          <div className="card-burst-accents right-burst" aria-hidden="true">
-            <span className="burst-dash" />
-            <span className="burst-dash" />
-            <span className="burst-dash" />
-          </div>
-          <div className="card-inner-glow" />
-          <div className="class-number-wrap">
-            <span className="class-number">12</span>
-            <span className="class-th">th</span>
-          </div>
-          <div className="card-swoosh-wrap">
-            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
-              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div className="class-pill-badge">12th NEET UG</div>
-          <div className="class-card-icon">
-            <Dna size={46} strokeWidth={2.2} />
-          </div>
-        </Link>
       </div>
 
       {/* Billowing Purple Nebula Clouds at bottom */}
@@ -255,14 +207,16 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/home" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
-      <Route path="/difficulty" element={<PageShell title="Difficulty Level"><DifficultySelectionPage /></PageShell>} />
-      <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
-      <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
-      <Route path="/test/:id" element={<TestPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/home" element={<Home menuOpen={menuOpen} setMenuOpen={setMenuOpen} />} />
+        <Route path="/difficulty" element={<PageShell title="Difficulty Level"><DifficultySelectionPage /></PageShell>} />
+        <Route path="/subjects" element={<PageShell title="Subject Selection"><SubjectSelectionPage /></PageShell>} />
+        <Route path="/series" element={<PageShell title="Test Series"><SeriesPage /></PageShell>} />
+        <Route path="/test/:id" element={<TestPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+      </Route>
       <Route path="/admin" element={<AdminPage />} />
       <Route
         path="/qp-setter"
@@ -282,11 +236,45 @@ export function App() {
   );
 }
 
+function RequireAuth() {
+  const location = useLocation();
+  const [status, setStatus] = useState<"loading" | "authenticated" | "anonymous">("loading");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/auth/me`, { credentials: "include" })
+      .then((response) => {
+        if (active) setStatus(response.ok ? "authenticated" : "anonymous");
+      })
+      .catch(() => {
+        if (active) setStatus("anonymous");
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
+
+  if (status === "loading") {
+    return (
+      <PageShell title="Loading">
+        <p className="muted">Checking your session...</p>
+      </PageShell>
+    );
+  }
+
+  if (status === "anonymous") {
+    const redirect = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
+  }
+
+  return <Outlet />;
+}
+
 function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open: boolean) => void }) {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Link to="/" aria-label="PREEMINENT home">
+        <Link to="/home" aria-label="PREEMINENT home">
           <BrandLogo />
         </Link>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">
@@ -298,7 +286,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
           <Link className="nav-login" to="/login">Log in</Link>
-          <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
+          <Link className="btn-pill-home" to="/home"><HomeIcon size={15} /><span>Home</span></Link>
           {PREMIUM_ENABLED && <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>}
         </nav>
       </header>
@@ -343,7 +331,7 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
         {PREMIUM_ENABLED && <section className="pricing-banner" id="pricing"><div><div className="eyebrow">Simple, focused, fair</div><h2>Serious preparation.<br /><em>One clear plan.</em></h2></div><div className="price"><strong>₹500</strong><span>/ premium access</span><p>Payment is securely processed through Cashfree Hosted Checkout.</p><Link className="button" to="/pricing">Purchase now <ArrowRight size={17} /></Link></div></section>}
       </main>
       <footer>
-        <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
+        <Link to="/home" aria-label="PREEMINENT home"><BrandLogo /></Link>
         <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
         <span>Built for the next attempt.</span>
       </footer>
@@ -367,11 +355,11 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
   return (
     <div className="app-shell inner-shell">
       <header className="site-header">
-        <Link to="/" aria-label="PREEMINENT home">
+        <Link to="/home" aria-label="PREEMINENT home">
           <BrandLogo />
         </Link>
         <nav className="main-nav">
-          <Link className="btn-pill-home" to="/"><HomeIcon size={15} /><span>Home</span></Link>
+          <Link className="btn-pill-home" to="/home"><HomeIcon size={15} /><span>Home</span></Link>
           <Link to="/series">Test Series</Link>
           {PREMIUM_ENABLED && <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>}
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
@@ -403,7 +391,7 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
         {children}
       </main>
       <footer>
-        <Link to="/" aria-label="PREEMINENT home"><BrandLogo /></Link>
+        <Link to="/home" aria-label="PREEMINENT home"><BrandLogo /></Link>
         <span>© {new Date().getFullYear()} PREEMINENT. Prepare with intent.</span>
         <span>Built for the next attempt.</span>
       </footer>
@@ -449,7 +437,7 @@ function DifficultySelectionPage() {
         <span className="series-tag" style={{ fontSize: "14px", padding: "6px 18px" }}>
           Target: {displayClass} {displayExam}
         </span>
-        <Link to="/" className="text-link" style={{ fontSize: "13px", color: "#c084fc", textDecoration: "underline" }}>
+        <Link to="/home" className="text-link" style={{ fontSize: "13px", color: "#c084fc", textDecoration: "underline" }}>
           ← Change Class / Exam
         </Link>
       </div>
@@ -503,32 +491,25 @@ function DifficultySelectionPage() {
         </div>
       )}
 
-      <section style={{ marginTop: "32px" }}>
-        <h2>Full-length mock tests</h2>
-        <p className="muted">Practice a complete exam without choosing a difficulty level.</p>
-        <div className="subject-cards-grid difficulty-cards-grid">
-          {(chooseJeeExam
-            ? [
-                { code: "JEE_MAIN", name: "JEE Main" },
-                { code: "JEE_ADVANCED", name: "JEE Advanced" },
-              ]
-            : [{ code: examParam, name: displayExam }]
-          ).map((exam) => (
+      {!chooseJeeExam && (
+        <section style={{ marginTop: "32px" }}>
+          <h2>Mock Test</h2>
+          <p className="muted">Practice a complete exam without choosing a difficulty level.</p>
+          <div className="subject-cards-grid difficulty-cards-grid">
             <Link
-              to={`/series?class=${classParam}&exam=${exam.code}&type=mock`}
-              key={exam.code}
+              to={`/series?class=${classParam}&exam=${examParam}&type=mock`}
               className="class-glow-card subject-glow-card"
-              aria-label={`${exam.name} mock tests for ${displayClass}`}
+              aria-label={`${displayExam} mock tests for ${displayClass}`}
             >
               <div className="card-inner-glow" />
               <div className="subject-card-icon-wrap"><Award size={48} strokeWidth={2.2} /></div>
-              <h2 className="subject-card-title">{exam.name} Mock Tests</h2>
+              <h2 className="subject-card-title">{displayExam} Mock Test</h2>
               <div className="subject-pill-badge">{displayClass}</div>
               <p className="subject-card-tagline">Full-length timed exam simulation</p>
             </Link>
-          ))}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -623,6 +604,11 @@ function SubjectSelectionPage() {
   );
 }
 
+function isMockTest(test: { type?: string; name: string; subject?: unknown }) {
+  const type = test.type?.toUpperCase();
+  return type === "MOCK" || type === "FULL_LENGTH" || test.name.toLowerCase().includes("mock") || !test.subject;
+}
+
 function SeriesPage() {
   const [tests, setTests] = useState<Array<{
     id: string;
@@ -679,15 +665,12 @@ function SeriesPage() {
     if (typeFilter) {
       const tf = typeFilter.toLowerCase();
       if (tf === "mock") {
-        const isMock =
-          t.type?.toUpperCase() === "MOCK" ||
-          t.type?.toUpperCase() === "FULL_LENGTH" ||
-          t.name.toLowerCase().includes("mock") ||
-          !t.subject;
-        if (!isMock) return false;
+        if (!isMockTest(t)) return false;
       } else {
         if (!t.type?.toLowerCase().includes(tf)) return false;
       }
+    } else if (isMockTest(t)) {
+      return false;
     }
     return true;
   });
@@ -1291,7 +1274,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           ? "/admin"
           : mode === "login" && portal === "TEACHER"
             ? "/qp-setter"
-            : safeRedirect ?? "/dashboard";
+            : safeRedirect ?? "/home";
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Unable to continue.");
     } finally {

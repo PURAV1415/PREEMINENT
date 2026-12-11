@@ -88,7 +88,7 @@ export default function QpSetterPage() {
   return (
     <div className="app-shell inner-shell">
       <header className="site-header">
-        <Link to="/" aria-label="PREEMINENT home">
+        <Link to="/home" aria-label="PREEMINENT home">
           <div className="brand">
             <div className="brand-logo-container">
               <img src="/logo.png" alt="PREEMINENT" className="brand-logo-img" />
@@ -102,7 +102,7 @@ export default function QpSetterPage() {
           </div>
         </Link>
         <nav className="main-nav">
-          <Link to="/">Home</Link>
+          <Link to="/home">Home</Link>
           <Link to="/series">Test Series</Link>
           {hasAccess && (
             <button
