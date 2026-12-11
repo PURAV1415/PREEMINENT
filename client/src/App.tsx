@@ -285,7 +285,17 @@ function Home({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (open
           <a href="#approach">Our approach</a>
           <Link to="/qp-setter" style={{ color: "#c084fc", fontWeight: 700 }}>QP Setter</Link>
           <Link to="/admin" style={{ color: "#c084fc", fontWeight: 700 }}>Admin</Link>
-          <Link className="nav-login" to="/login">Log in</Link>
+          <Link to="/dashboard">Dashboard</Link>
+          <button
+            className="text-link"
+            style={{ background: "none", border: "none", cursor: "pointer", font: "inherit", padding: 0 }}
+            onClick={async () => {
+              await fetch(`${apiUrl}/auth/logout`, { method: "POST", credentials: "include" });
+              window.location.href = "/login";
+            }}
+          >
+            Sign out
+          </button>
           <Link className="btn-pill-home" to="/home"><HomeIcon size={15} /><span>Home</span></Link>
           {PREMIUM_ENABLED && <Link className="btn-pill-purchase" to="/pricing"><ShoppingCart size={15} /><span>Purchase</span></Link>}
         </nav>
