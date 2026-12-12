@@ -29,4 +29,19 @@ describe("gradeAnswer", () => {
     expect(gradeAnswer("NUMERIC", "1/4", "1/4", 4, 0).awardedMarks).toBe(4);
     expect(gradeAnswer("NUMERIC", "1/4", "0.2", 4, 0).awardedMarks).toBe(0);
   });
+
+  it("accepts scientific and symbolic numeric keys in common entry formats", () => {
+    expect(gradeAnswer("NUMERIC", "2×10⁴", "20000", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "1.77×10⁻⁸", "1.77e-8", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "100√2", "141.42", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "4π×10⁻⁵", "1.26e-4", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "−0.5", "-0.5", 4, 0).awardedMarks).toBe(4);
+    expect(gradeAnswer("NUMERIC", "Bright", "bright", 4, 0).awardedMarks).toBe(4);
+  });
+
+  it("still rejects wrong values next to symbolic numeric keys", () => {
+    expect(gradeAnswer("NUMERIC", "100√2", "100", 4, 0).awardedMarks).toBe(0);
+    expect(gradeAnswer("NUMERIC", "4π×10⁻⁵", "1.3e-4", 4, 0).awardedMarks).toBe(0);
+    expect(gradeAnswer("NUMERIC", "0.3", "0.3001", 4, 0).awardedMarks).toBe(0);
+  });
 });

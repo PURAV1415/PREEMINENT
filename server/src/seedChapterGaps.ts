@@ -448,7 +448,7 @@ async function main() {
             })),
           });
         }
-      });
+      }, { timeout: 60000, maxWait: 15000 });
     }
 
     console.log(`Applied additive chapter-gap seed: ${questionsToInsert} questions and ${testsToInsert} tests.`);

@@ -69,6 +69,8 @@ const NCERT_CHAPTER_ALIASES: Record<string, ChapterAliases> = {
     "complex numbers and quadratic equations": chapter(4),
     "permutations and combinations": chapter(6),
     "binomial theorem": chapter(7),
+    "sequence and series": chapter(8),
+    "sequences and series": chapter(8),
     "straight line": chapter(9),
     "straight lines": chapter(9),
     "conic sections": chapter(10),
@@ -96,10 +98,13 @@ const NCERT_CHAPTER_ALIASES: Record<string, ChapterAliases> = {
     "current electricity": chapter(3),
     "magnetic effects of current and magnetism": chapter(4, 5),
     "magnetic fields due to electric current": chapter(4),
+    "moving charges and magnetism": chapter(4),
     "magnetic materials": chapter(5),
+    "magnetism and matter": chapter(5),
     "electromagnetic induction": chapter(6),
     "electromagnetic induction and alternating currents": chapter(6, 7),
     "ac circuits": chapter(7),
+    "alternating current": chapter(7),
     "electromagnetic waves": chapter(8),
     optics: chapter(9, 10),
     "ray optics and optical instruments": chapter(9),
@@ -197,8 +202,8 @@ export function getNcertChapterInfo(
 
   const cleanName = testName
     .trim()
-    .replace(/\s*\([^)]*\bchapter\s+(?:preview|test)\b[^)]*\)\s*$/i, "")
-    .replace(/\s+\bchapter\s+(?:preview|test)\s*$/i, "");
+    .replace(/\s*\([^)]*\b(?:chapter\s+(?:preview|test)|question\s+bank)\b[^)]*\)\s*$/i, "")
+    .replace(/\s+\b(?:chapter\s+(?:preview|test)|question\s+bank)\s*$/i, "");
   const titleStart = cleanName.indexOf(":");
   const title = (titleStart >= 0 ? cleanName.slice(titleStart + 1) : cleanName)
     .replace(/^chapters?\s+\d+\s*:\s*/i, "")

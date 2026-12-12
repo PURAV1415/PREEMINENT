@@ -863,10 +863,294 @@ type BreakdownItem = {
   userAnswer: string | number | string[] | null;
   correctAnswer: unknown;
   explanation: string | null;
+  subject?: string | null;
+  chapter?: string | null;
+  difficulty?: string;
+  options?: Array<{ label: string; text: string }>;
   isCorrect: boolean;
   isPartiallyCorrect: boolean;
   isAttempted: boolean;
 };
+
+function answerToText(answer: unknown, options?: Array<{ label: string; text: string }>): string {
+  if (answer === null || answer === undefined || answer === "") return "No answer";
+  const values = Array.isArray(answer) ? answer : [answer];
+  if (values.length === 0) return "No answer";
+  return values
+    .map((value) => {
+      const label = String(value);
+      const option = options?.find((item) => item.label.toLowerCase() === label.toLowerCase());
+      return option ? `${option.label}. ${option.text}` : label;
+    })
+    .join(", ");
+}
+
+type ChapterStat = {
+  key: string;
+  subject: string;
+  chapter: string;
+  total: number;
+  correct: number;
+  wrong: number;
+  marksLost: number;
+};
+
+type DifficultyStat = {
+  label: string;
+  total: number;
+  correct: number;
+};
+
+function analyseMistakes(breakdown: BreakdownItem[]) {
+  const total = breakdown.length;
+  const correct = breakdown.filter((item) => item.isCorrect);
+  const partial = breakdown.filter((item) => item.isPartiallyCorrect);
+  const attemptedWrong = breakdown.filter((item) => item.isAttempted && !item.isCorrect && !item.isPartiallyCorrect);
+  const attemptedMisses = breakdown.filter((item) => item.isAttempted && !item.isCorrect);
+  const skipped = breakdown.filter((item) => !item.isAttempted);
+  const wrong = breakdown.filter((item) => !item.isCorrect && !item.isPartiallyCorrect);
+
+  const penalty = attemptedWrong.reduce((sum, item) => sum + Math.max(0, -item.awardedMarks), 0);
+  const lostToWrong = attemptedMisses.reduce(
+    (sum, item) => sum + item.marks - Math.max(0, item.awardedMarks),
+    0,
+  );
+  const lostToSkipped = skipped.reduce((sum, item) => sum + item.marks, 0);
+
+  const chapterMap = new Map<string, ChapterStat>();
+  for (const item of breakdown) {
+    const subject = item.subject ?? "Unclassified";
+    const chapter = item.chapter ?? "General";
+    const key = `${subject}||${chapter}`;
+    const stat = chapterMap.get(key) ?? { key, subject, chapter, total: 0, correct: 0, wrong: 0, marksLost: 0 };
+    stat.total += 1;
+    if (item.isCorrect) {
+      stat.correct += 1;
+    } else {
+      stat.wrong += 1;
+      stat.marksLost += item.marks - Math.max(0, item.awardedMarks);
+    }
+    chapterMap.set(key, stat);
+  }
+  const chapters = [...chapterMap.values()]
+    .filter((stat) => stat.wrong > 0)
+    .sort((a, b) => b.marksLost - a.marksLost || a.correct / a.total - b.correct / b.total);
+
+  const difficultyMap = new Map<string, DifficultyStat>();
+  for (const item of breakdown) {
+    const raw = (item.difficulty ?? "MEDIUM").toUpperCase();
+    const label = raw === "EASY" ? "Easy" : raw === "HARD" ? "Hard" : raw === "MEDIUM" ? "Medium" : raw;
+    const stat = difficultyMap.get(label) ?? { label, total: 0, correct: 0 };
+    stat.total += 1;
+    if (item.isCorrect) stat.correct += 1;
+    difficultyMap.set(label, stat);
+  }
+  const difficultyOrder = ["Easy", "Medium", "Hard"];
+  const difficulties = [...difficultyMap.values()].sort(
+    (a, b) => difficultyOrder.indexOf(a.label) - difficultyOrder.indexOf(b.label),
+  );
+
+  return {
+    total,
+    correct: correct.length,
+    partial: partial.length,
+    attemptedWrong,
+    skipped,
+    wrong,
+    penalty,
+    lostToWrong,
+    lostToSkipped,
+    accuracy: total ? Math.round((correct.length / total) * 100) : 0,
+    chapters,
+    difficulties,
+  };
+}
+
+function MistakeAnalysis({ breakdown }: { breakdown: BreakdownItem[] }) {
+  if (breakdown.length === 0) return null;
+  const stats = analyseMistakes(breakdown);
+  const hasMistakes = stats.wrong.length > 0;
+
+  return (
+    <section className="mistake-analysis" aria-label="Mistake analysis">
+      <div className="mistake-analysis-head">
+        <div>
+          <div className="eyebrow">Performance analysis</div>
+          <h3>Mistake analysis</h3>
+          <p className="muted">
+            {hasMistakes
+              ? "Where you lost marks and what to revise before your next attempt."
+              : "Every question was answered correctly. Keep this momentum going."}
+          </p>
+        </div>
+        <div className={`accuracy-pill ${stats.accuracy >= 70 ? "good" : stats.accuracy >= 40 ? "fair" : "poor"}`}>
+          <strong>{stats.accuracy}%</strong>
+          <span>accuracy</span>
+        </div>
+      </div>
+
+      <div className="mistake-summary">
+        <article className="metric-card mistake-stat">
+          <span>Correct</span>
+          <strong style={{ color: "#4ade80" }}>{stats.correct}</strong>
+          <small>of {stats.total} questions</small>
+        </article>
+        <article className="metric-card mistake-stat">
+          <span>Wrong answers</span>
+          <strong style={{ color: "#f87171" }}>{stats.attemptedWrong.length}</strong>
+          <small>revisit the concepts below</small>
+        </article>
+        <article className="metric-card mistake-stat">
+          <span>Negative penalty</span>
+          <strong style={{ color: "#f87171" }}>{stats.penalty > 0 ? `-${stats.penalty}` : "0"}</strong>
+          <small>marks deducted for wrong attempts</small>
+        </article>
+        <article className="metric-card mistake-stat">
+          <span>Marks left on table</span>
+          <strong style={{ color: "#fbbf24" }}>{stats.lostToWrong + stats.lostToSkipped}</strong>
+          <small>
+            {stats.lostToSkipped > 0
+              ? `${stats.skipped.length} skipped (${stats.lostToSkipped} marks)`
+              : "from attempted questions"}
+          </small>
+        </article>
+      </div>
+
+      {hasMistakes && (
+        <div className="mistake-columns">
+          <div className="mistake-panel">
+            <h4>Weak chapters</h4>
+            <p className="muted mistake-hint">Ranked by marks lost. These are your priority revisions.</p>
+            <div className="chapter-list">
+              {stats.chapters.map((chapter, index) => {
+                const chapterAccuracy = chapter.total ? Math.round((chapter.correct / chapter.total) * 100) : 0;
+                return (
+                  <div className="chapter-row" key={chapter.key}>
+                    <div className="chapter-row-head">
+                      <div>
+                        <strong>{chapter.chapter}</strong>
+                        <span>
+                          {chapter.subject} · {chapter.correct}/{chapter.total} correct
+                        </span>
+                      </div>
+                      <div className="chapter-row-meta">
+                        {index === 0 && <span className="focus-tag">Focus area</span>}
+                        <b style={{ color: chapterAccuracy >= 50 ? "#fbbf24" : "#f87171" }}>
+                          {chapter.marksLost > 0 ? `-${chapter.marksLost}` : "0"}
+                        </b>
+                      </div>
+                    </div>
+                    <div className="accuracy-bar">
+                      <span
+                        className={chapterAccuracy >= 50 ? "fair" : "poor"}
+                        style={{ width: `${chapterAccuracy}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mistake-panel">
+            <h4>Mistake breakdown</h4>
+            <p className="muted mistake-hint">How the marks were lost this attempt.</p>
+            <ul className="mistake-types">
+              <li>
+                <span>Concept gap (wrong answers)</span>
+                <b>{stats.attemptedWrong.length}</b>
+              </li>
+              {stats.partial > 0 && (
+                <li>
+                  <span>Partial credit</span>
+                  <b>{stats.partial}</b>
+                </li>
+              )}
+              <li>
+                <span>Skipped / time pressure</span>
+                <b>{stats.skipped.length}</b>
+              </li>
+              <li>
+                <span>Negative marking damage</span>
+                <b style={{ color: "#f87171" }}>{stats.penalty > 0 ? `-${stats.penalty} marks` : "None"}</b>
+              </li>
+            </ul>
+
+            <h4 style={{ marginTop: "18px" }}>Accuracy by difficulty</h4>
+            <div className="chapter-list">
+              {stats.difficulties.map((difficulty) => {
+                const value = difficulty.total ? Math.round((difficulty.correct / difficulty.total) * 100) : 0;
+                return (
+                  <div className="chapter-row" key={difficulty.label}>
+                    <div className="chapter-row-head">
+                      <strong>{difficulty.label}</strong>
+                      <span className="muted">
+                        {difficulty.correct}/{difficulty.total} · {value}%
+                      </span>
+                    </div>
+                    <div className="accuracy-bar">
+                      <span
+                        className={value >= 70 ? "good" : value >= 40 ? "fair" : "poor"}
+                        style={{ width: `${value}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {hasMistakes && (
+        <div className="mistake-panel mistake-revisit">
+          <h4>Questions to revisit</h4>
+          <p className="muted mistake-hint">
+            Your answer vs the correct answer. Open a question to read the explanation.
+          </p>
+          <div className="revisit-list">
+            {stats.wrong.map((item) => {
+              const number = breakdown.findIndex((entry) => entry.questionId === item.questionId) + 1;
+              return (
+                <details className="revisit-item" key={item.questionId}>
+                  <summary>
+                    <span className="revisit-number">{number}</span>
+                    <span className="revisit-title">{item.text}</span>
+                    <span className={`revisit-status ${item.isAttempted ? "wrong" : "skipped"}`}>
+                      {item.isAttempted ? "Wrong" : "Skipped"}
+                    </span>
+                  </summary>
+                  <div className="revisit-body">
+                    {(item.chapter || item.subject) && (
+                      <p className="muted" style={{ margin: "0 0 10px" }}>
+                        {[item.subject, item.chapter].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    <p>
+                      <strong>Your answer:</strong>{" "}
+                      <span className={item.isAttempted ? "answer-wrong" : "answer-muted"}>
+                        {answerToText(item.userAnswer, item.options)}
+                      </span>
+                    </p>
+                    <p>
+                      <strong>Correct answer:</strong>{" "}
+                      <span className="answer-correct">{answerToText(item.correctAnswer, item.options)}</span>
+                    </p>
+                    {item.explanation && (
+                      <p className="revisit-explanation">
+                        <strong>Explanation:</strong> {item.explanation}
+                      </p>
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 type TestResult = {
   score: number;
@@ -1071,6 +1355,8 @@ function TestPage() {
             </button>
           </div>
 
+          {result.breakdown && <MistakeAnalysis breakdown={result.breakdown} />}
+
           {showReview && result.breakdown && (
             <div style={{ marginTop: "32px", borderTop: "1px solid rgba(168, 85, 247, 0.3)", paddingTop: "24px" }}>
               <h3 style={{ marginBottom: "18px" }}>Question-by-Question Review</h3>
@@ -1091,8 +1377,8 @@ function TestPage() {
                     </div>
                     <p style={{ margin: "8px 0 14px", fontSize: "15px" }}>{item.text}</p>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", fontSize: "13px", margin: "10px 0" }}>
-                      <div><strong>Your Answer:</strong> {item.userAnswer !== null ? JSON.stringify(item.userAnswer) : "(No answer)"}</div>
-                      <div><strong>Correct Answer:</strong> {JSON.stringify(item.correctAnswer)}</div>
+                      <div><strong>Your Answer:</strong> {answerToText(item.userAnswer, item.options)}</div>
+                      <div><strong>Correct Answer:</strong> {answerToText(item.correctAnswer, item.options)}</div>
                     </div>
                     {item.explanation && (
                       <div className="test-instructions" style={{ marginTop: "12px", fontSize: "13px" }}>

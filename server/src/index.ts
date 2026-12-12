@@ -799,7 +799,22 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
     const attempt = await prisma.testAttempt.findFirst({
       where: { id: request.params.attemptId, userId: user.id },
       include: {
-        test: { include: { questions: { include: { question: true }, orderBy: { position: "asc" } } } },
+        test: {
+          include: {
+            questions: {
+              include: {
+                question: {
+                  include: {
+                    subject: true,
+                    chapter: true,
+                    options: { orderBy: { label: "asc" } },
+                  },
+                },
+              },
+              orderBy: { position: "asc" },
+            },
+          },
+        },
         answers: true,
       },
     });
@@ -830,6 +845,10 @@ app.post("/api/tests/attempts/:attemptId/submit", async (request, response, next
         userAnswer: userAns,
         correctAnswer: q.correctAnswer,
         explanation: q.explanation,
+        subject: q.subject?.name ?? null,
+        chapter: q.chapter?.name ?? null,
+        difficulty: q.difficulty,
+        options: q.options.map((option) => ({ label: option.label, text: option.text })),
         isCorrect: grade.isCorrect,
         isPartiallyCorrect: grade.isPartiallyCorrect,
         isAttempted: grade.isAttempted,

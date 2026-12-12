@@ -130,4 +130,38 @@ describe("PREEMINENT client", () => {
       ),
     ).toMatchObject({ first: 1, displayName: "Chapter 1: Solutions" });
   });
+
+  it("numbers Class 12 Physics question-bank tests and their chapter aliases", () => {
+    expect(
+      getNcertChapterInfo(
+        "CLASS_12",
+        "Physics",
+        "JEE Main Class 12 - Physics: Current Electricity (BASIC Question Bank)",
+      ),
+    ).toMatchObject({ first: 3, displayName: "Chapter 3: Current Electricity" });
+
+    expect(
+      getNcertChapterInfo(
+        "CLASS_12",
+        "Physics",
+        "JEE Main Class 12 - Physics: Moving Charges and Magnetism (BASIC Question Bank)",
+      ),
+    ).toMatchObject({ first: 4, displayName: "Chapter 4: Moving Charges and Magnetism" });
+
+    expect(
+      getNcertChapterInfo(
+        "CLASS_12",
+        "Physics",
+        "JEE Main Class 12 - Physics: Magnetism and Matter (BASIC Question Bank)",
+      ),
+    ).toMatchObject({ first: 5, displayName: "Chapter 5: Magnetism and Matter" });
+
+    expect(
+      getNcertChapterInfo(
+        "CLASS_12",
+        "Physics",
+        "JEE Main Class 12 - Physics: Alternating Current (BASIC Question Bank)",
+      ),
+    ).toMatchObject({ first: 7, displayName: "Chapter 7: Alternating Current" });
+  });
 });
