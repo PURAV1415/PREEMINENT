@@ -431,7 +431,7 @@ const DIFFICULTY_LEVELS = [
   },
 ];
 
-function DifficultySelectionPage() {
+export function DifficultySelectionPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classParam = searchParams.get("class") || "CLASS_11";
@@ -499,7 +499,7 @@ function DifficultySelectionPage() {
   );
 }
 
-function SubjectSelectionPage() {
+export function SubjectSelectionPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classParam = searchParams.get("class") || "CLASS_11";

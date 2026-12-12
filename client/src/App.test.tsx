@@ -1,5 +1,9 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { App, DifficultySelectionPage, SubjectSelectionPage } from "./App";
 import { readJson } from "./api";
+import { ContentManager } from "./components/ContentManager";
 import { getExamLabel, normalizeDifficultyCode, normalizeExamCode, resolveActiveExamParam } from "./exams";
 import { getNcertChapterInfo } from "./ncertChapters";
 
@@ -170,5 +174,75 @@ describe("PREEMINENT client", () => {
         "JEE Main Class 12 - Physics: Alternating Current (BASIC Question Bank)",
       ),
     ).toMatchObject({ first: 7, displayName: "Chapter 7: Alternating Current" });
+  });
+
+  it("renders registration, difficulty, subject, and admin UI without JEE Advanced options", () => {
+    const registerHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/register"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(registerHtml).toContain("JEE Main");
+    expect(registerHtml).not.toContain("JEE Advanced");
+    expect(registerHtml).not.toContain("JEE_ADVANCED");
+
+    const difficultyJeeHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/difficulty?class=CLASS_11&exam=JEE"]}>
+        <DifficultySelectionPage />
+      </MemoryRouter>,
+    );
+    expect(difficultyJeeHtml).toContain("11th JEE Main");
+    expect(difficultyJeeHtml).toContain("JEE Main Mock Test");
+    expect(difficultyJeeHtml).not.toContain("JEE Advanced");
+    expect(difficultyJeeHtml).not.toContain("JEE_ADVANCED");
+
+    const difficultyRetiredHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/difficulty?class=CLASS_12&exam=JEE_ADVANCED"]}>
+        <DifficultySelectionPage />
+      </MemoryRouter>,
+    );
+    expect(difficultyRetiredHtml).toContain("12th JEE Main");
+    expect(difficultyRetiredHtml).not.toContain("JEE Advanced");
+    expect(difficultyRetiredHtml).not.toContain("JEE_ADVANCED");
+
+    const subjectsRetiredHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={["/subjects?class=CLASS_11&exam=JEE_ADVANCED&difficulty=BASIC"]}>
+        <SubjectSelectionPage />
+      </MemoryRouter>,
+    );
+    expect(subjectsRetiredHtml).toContain("11th JEE Main");
+    expect(subjectsRetiredHtml).toContain("Mathematics");
+    expect(subjectsRetiredHtml).not.toContain("JEE Advanced");
+    expect(subjectsRetiredHtml).not.toContain("JEE_ADVANCED");
+
+    const adminTestsHtml = renderToStaticMarkup(
+      <ContentManager
+        apiBase="/admin"
+        section="tests"
+        tests={[]}
+        questions={[]}
+        onRefreshTests={async () => {}}
+        onRefreshQuestions={async () => {}}
+        setMessage={() => {}}
+      />,
+    );
+    expect(adminTestsHtml).toContain("JEE Main");
+    expect(adminTestsHtml).not.toContain("JEE Advanced");
+    expect(adminTestsHtml).not.toContain("JEE_ADVANCED");
+
+    const adminQuestionsHtml = renderToStaticMarkup(
+      <ContentManager
+        apiBase="/admin"
+        section="questions"
+        tests={[]}
+        questions={[]}
+        onRefreshTests={async () => {}}
+        onRefreshQuestions={async () => {}}
+        setMessage={() => {}}
+      />,
+    );
+    expect(adminQuestionsHtml).toContain("JEE Main");
+    expect(adminQuestionsHtml).not.toContain("JEE Advanced");
+    expect(adminQuestionsHtml).not.toContain("JEE_ADVANCED");
   });
 });
