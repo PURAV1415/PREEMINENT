@@ -207,7 +207,6 @@ export function ContentManager({
             Exam
             <select name="exam" required>
               <option value="JEE_MAIN">JEE Main</option>
-              <option value="JEE_ADVANCED">JEE Advanced</option>
               <option value="MHT_CET">MHT-CET</option>
               <option value="NEET_UG">NEET UG</option>
             </select>
@@ -339,7 +338,6 @@ export function ContentManager({
                     Exam
                     <select name="exam" defaultValue={test.exam} required>
                       <option value="JEE_MAIN">JEE Main</option>
-                      <option value="JEE_ADVANCED">JEE Advanced</option>
                       <option value="MHT_CET">MHT-CET</option>
                       <option value="NEET_UG">NEET UG</option>
                     </select>
@@ -429,7 +427,6 @@ export function ContentManager({
           Exam
           <select name="exam" required>
             <option value="JEE_MAIN">JEE Main</option>
-            <option value="JEE_ADVANCED">JEE Advanced</option>
             <option value="MHT_CET">MHT-CET</option>
             <option value="NEET_UG">NEET UG</option>
           </select>

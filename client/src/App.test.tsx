@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readJson } from "./api";
-import { getExamLabel, normalizeDifficultyCode, normalizeExamCode } from "./exams";
+import { getExamLabel, normalizeDifficultyCode, normalizeExamCode, resolveActiveExamParam } from "./exams";
 import { getNcertChapterInfo } from "./ncertChapters";
 
 describe("PREEMINENT client", () => {
@@ -79,6 +79,13 @@ describe("PREEMINENT client", () => {
     expect(normalizeExamCode("JEE_ADVANCED")).toBe("JEE_ADVANCED");
     expect(normalizeExamCode("JEE_MAIN")).not.toBe(normalizeExamCode("JEE_ADVANCED"));
     expect(getExamLabel("JEE_ADVANCED")).toBe("JEE Advanced");
+  });
+
+  it("maps retired JEE Advanced route params to JEE Main for active student routing", () => {
+    expect(resolveActiveExamParam("JEE_ADVANCED")).toBe("JEE_MAIN");
+    expect(resolveActiveExamParam("JEE")).toBe("JEE");
+    expect(getExamLabel(resolveActiveExamParam("JEE"))).toBe("JEE Main");
+    expect(resolveActiveExamParam("MHT_CET")).toBe("MHT_CET");
   });
 
   it("normalizes legacy and current difficulty values to the same filter", () => {

@@ -5,12 +5,12 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "r
 import { readJson } from "./api";
 import { ContentManager, ManagedQuestion, ManagedTest } from "./components/ContentManager";
 import { PREMIUM_ENABLED } from "./config";
-import { getExamLabel, normalizeDifficultyCode, normalizeExamCode } from "./exams";
+import { getExamLabel, normalizeDifficultyCode, normalizeExamCode, resolveActiveExamParam } from "./exams";
 import { getNcertChapterInfo } from "./ncertChapters";
 
 const QpSetterPage = lazy(() => import("./pages/QpSetterPage"));
 
-const exams = ["JEE Main", "JEE Advanced", "MHT-CET", "NEET UG"];
+const exams = ["JEE Main", "MHT-CET", "NEET UG"];
 const tracks = [
   { title: "Class 11 — JEE", description: "Build strong fundamentals with focused practice.", icon: BookOpen, path: "/difficulty?class=CLASS_11&exam=JEE" },
   { title: "Class 11 — MHT-CET", description: "Master concepts early and stay exam-ready.", icon: Sparkles, path: "/difficulty?class=CLASS_11&exam=MHT_CET" },
@@ -435,11 +435,10 @@ function DifficultySelectionPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classParam = searchParams.get("class") || "CLASS_11";
-  const examParam = searchParams.get("exam") || "JEE";
+  const examParam = resolveActiveExamParam(searchParams.get("exam") || "JEE");
 
   const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
-  const chooseJeeExam = normalizeExamCode(examParam) === "JEE_MAIN" && examParam.toUpperCase() === "JEE";
-  const displayExam = chooseJeeExam ? "JEE" : getExamLabel(examParam);
+  const displayExam = getExamLabel(examParam);
 
   return (
     <div className="subject-selection-container">
@@ -452,74 +451,50 @@ function DifficultySelectionPage() {
         </Link>
       </div>
 
-      {chooseJeeExam ? (
-        <div className="subject-cards-grid difficulty-cards-grid">
-          {[
-            { code: "JEE_MAIN", name: "JEE Main", tagline: "Build speed and accuracy for JEE Main." },
-            { code: "JEE_ADVANCED", name: "JEE Advanced", tagline: "Practice deeper, multi-step problem solving." },
-          ].map((exam) => (
+      <div className="subject-cards-grid difficulty-cards-grid">
+        {DIFFICULTY_LEVELS.map((level) => {
+          const Icon = level.icon;
+          return (
             <Link
-              to={`/difficulty?class=${classParam}&exam=${exam.code}`}
-              key={exam.code}
+              to={`/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`}
+              key={level.key}
               className="class-glow-card subject-glow-card"
-              aria-label={`${exam.name} for ${displayClass}`}
+              aria-label={`${level.name} difficulty for ${displayClass} ${displayExam}`}
             >
+              <div className="card-burst-accents left-burst" aria-hidden="true">
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+                <span className="burst-dash" />
+              </div>
               <div className="card-inner-glow" />
-              <div className="subject-card-icon-wrap"><GraduationCap size={48} strokeWidth={2.2} /></div>
-              <h2 className="subject-card-title">{exam.name}</h2>
-              <div className="subject-pill-badge">{displayClass}</div>
-              <p className="subject-card-tagline">{exam.tagline}</p>
+              <div className="subject-card-icon-wrap">
+                <Icon size={48} strokeWidth={2.2} />
+              </div>
+              <h2 className="subject-card-title">{level.name}</h2>
+              <div className="subject-pill-badge">{displayClass} {displayExam}</div>
+              <p className="subject-card-tagline">{level.tagline}</p>
             </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="subject-cards-grid difficulty-cards-grid">
-          {DIFFICULTY_LEVELS.map((level) => {
-            const Icon = level.icon;
-            return (
-              <Link
-                to={`/subjects?class=${classParam}&exam=${examParam}&difficulty=${level.key}`}
-                key={level.key}
-                className="class-glow-card subject-glow-card"
-                aria-label={`${level.name} difficulty for ${displayClass} ${displayExam}`}
-              >
-                <div className="card-burst-accents left-burst" aria-hidden="true">
-                  <span className="burst-dash" />
-                  <span className="burst-dash" />
-                  <span className="burst-dash" />
-                </div>
-                <div className="card-inner-glow" />
-                <div className="subject-card-icon-wrap">
-                  <Icon size={48} strokeWidth={2.2} />
-                </div>
-                <h2 className="subject-card-title">{level.name}</h2>
-                <div className="subject-pill-badge">{displayClass} {displayExam}</div>
-                <p className="subject-card-tagline">{level.tagline}</p>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
-      {!chooseJeeExam && (
-        <section style={{ marginTop: "32px" }}>
-          <h2>Mock Test</h2>
-          <p className="muted">Practice a complete exam without choosing a difficulty level.</p>
-          <div className="subject-cards-grid difficulty-cards-grid">
-            <Link
-              to={`/series?class=${classParam}&exam=${examParam}&type=mock`}
-              className="class-glow-card subject-glow-card"
-              aria-label={`${displayExam} mock tests for ${displayClass}`}
-            >
-              <div className="card-inner-glow" />
-              <div className="subject-card-icon-wrap"><Award size={48} strokeWidth={2.2} /></div>
-              <h2 className="subject-card-title">{displayExam} Mock Test</h2>
-              <div className="subject-pill-badge">{displayClass}</div>
-              <p className="subject-card-tagline">Full-length timed exam simulation</p>
-            </Link>
-          </div>
-        </section>
-      )}
+      <section style={{ marginTop: "32px" }}>
+        <h2>Mock Test</h2>
+        <p className="muted">Practice a complete exam without choosing a difficulty level.</p>
+        <div className="subject-cards-grid difficulty-cards-grid">
+          <Link
+            to={`/series?class=${classParam}&exam=${examParam}&type=mock`}
+            className="class-glow-card subject-glow-card"
+            aria-label={`${displayExam} mock tests for ${displayClass}`}
+          >
+            <div className="card-inner-glow" />
+            <div className="subject-card-icon-wrap"><Award size={48} strokeWidth={2.2} /></div>
+            <h2 className="subject-card-title">{displayExam} Mock Test</h2>
+            <div className="subject-pill-badge">{displayClass}</div>
+            <p className="subject-card-tagline">Full-length timed exam simulation</p>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
@@ -528,7 +503,7 @@ function SubjectSelectionPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classParam = searchParams.get("class") || "CLASS_11";
-  const examParam = searchParams.get("exam") || "JEE";
+  const examParam = resolveActiveExamParam(searchParams.get("exam") || "JEE");
   const difficultyParam = searchParams.get("difficulty") || "";
 
   const displayClass = classParam === "CLASS_12" ? "12th" : "11th";
@@ -637,7 +612,8 @@ function SeriesPage() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const classFilter = searchParams.get("class");
-  const examFilter = searchParams.get("exam");
+  const rawExamFilter = searchParams.get("exam");
+  const examFilter = rawExamFilter ? resolveActiveExamParam(rawExamFilter) : null;
   const difficultyFilter = searchParams.get("difficulty");
   const subjectFilter = searchParams.get("subject");
   const typeFilter = searchParams.get("type");
@@ -653,6 +629,7 @@ function SeriesPage() {
   }, []);
 
   const filteredTests = tests.filter((t) => {
+    if (normalizeExamCode(t.exam) === "JEE_ADVANCED") return false;
     if (classFilter) {
       const c = classFilter.toLowerCase().replace("class_", "");
       const tc = (t.academicClass || "").toLowerCase().replace("class_", "");
@@ -1605,7 +1582,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
           )}
           {mode === "register" && <>
             <label>Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
-            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="JEE_ADVANCED">JEE Advanced</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
+            <div className="form-grid"><label>Academic class<select name="academicClass"><option value="">Select</option><option value="CLASS_11">Class 11</option><option value="CLASS_12">Class 12</option></select></label><label>Preferred exam<select name="preferredExam"><option value="">Select</option><option value="JEE_MAIN">JEE Main</option><option value="MHT_CET">MHT-CET</option><option value="NEET_UG">NEET UG</option></select></label></div>
           </>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <button className="button auth-submit" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16} /></button>

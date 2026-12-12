@@ -36,3 +36,8 @@ export function getExamLabel(exam: string): string {
       return exam.replaceAll("_", " ");
   }
 }
+
+/** Maps retired exam URL parameters (such as JEE Advanced) onto the active JEE Main track. */
+export function resolveActiveExamParam(exam: string): string {
+  return normalizeExamCode(exam) === "JEE_ADVANCED" ? "JEE_MAIN" : exam;
+}
