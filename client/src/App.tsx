@@ -95,6 +95,34 @@ export function ChooseYourClass() {
           </div>
         </Link>
 
+        {/* Card 2: 11th MHT-CET (Locked) */}
+        <div
+          className="class-glow-card"
+          aria-label="Class 11th MHT-CET (Locked)"
+          aria-disabled="true"
+          style={{ opacity: 0.55, cursor: 'not-allowed' }}
+        >
+          <div className="card-burst-accents right-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">11</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">11th MHT-CET (Locked)</div>
+          <div className="class-card-icon">
+            <Sparkles size={46} strokeWidth={2.2} />
+          </div>
+        </div>
+
         {/* Card 3: 12th JEE */}
         <Link to="/difficulty?class=CLASS_12&exam=JEE" className="class-glow-card" aria-label="Class 12th JEE">
           <div className="card-burst-accents left-burst" aria-hidden="true">
@@ -118,6 +146,33 @@ export function ChooseYourClass() {
           </div>
         </Link>
 
+        {/* Card 4: 12th MHT-CET (Locked) */}
+        <div
+          className="class-glow-card"
+          aria-label="Class 12th MHT-CET (Locked)"
+          aria-disabled="true"
+          style={{ opacity: 0.55, cursor: 'not-allowed' }}
+        >
+          <div className="card-burst-accents right-burst" aria-hidden="true">
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+            <span className="burst-dash" />
+          </div>
+          <div className="card-inner-glow" />
+          <div className="class-number-wrap">
+            <span className="class-number">12</span>
+            <span className="class-th">th</span>
+          </div>
+          <div className="card-swoosh-wrap">
+            <svg viewBox="0 0 160 20" className="card-swoosh-svg" fill="none">
+              <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="class-pill-badge">12th MHT-CET (Locked)</div>
+          <div className="class-card-icon">
+            <ShieldCheck size={46} strokeWidth={2.2} />
+          </div>
+        </div>
       </div>
 
       {/* Billowing Purple Nebula Clouds at bottom */}
@@ -367,8 +422,8 @@ function PageShell({ title, children }: { title: string; children: ReactNode }) 
 
 const DIFFICULTY_LEVELS = [
   {
-    key: "EASY",
-    name: "Easy",
+    key: "BASIC",
+    name: "Basic",
     tagline: "Core concepts & foundational accuracy",
     icon: Layers,
   },
@@ -377,6 +432,12 @@ const DIFFICULTY_LEVELS = [
     name: "Moderate",
     tagline: "Standard exam-level practice & speed",
     icon: Gauge,
+  },
+  {
+    key: "HARD",
+    name: "Hard",
+    tagline: "Challenging & rank-booster problems",
+    icon: Flame,
   },
 ];
 
@@ -401,7 +462,7 @@ export function DifficultySelectionPage() {
       </div>
 
       <div className="subject-cards-grid difficulty-cards-grid">
-        {DIFFICULTY_LEVELS.filter((level) => classParam === "CLASS_12" ? level.key === "EASY" : true).map((level) => {
+        {DIFFICULTY_LEVELS.map((level) => {
           const Icon = level.icon;
           return (
             <Link
