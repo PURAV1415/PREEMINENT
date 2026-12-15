@@ -95,8 +95,13 @@ export function ChooseYourClass() {
           </div>
         </Link>
 
-        {/* Card 2: 11th MHT-CET */}
-        <Link to="/difficulty?class=CLASS_11&exam=MHT_CET" className="class-glow-card" aria-label="Class 11th MHT-CET">
+        {/* Card 2: 11th MHT-CET (Locked) */}
+        <div
+          className="class-glow-card"
+          aria-label="Class 11th MHT-CET (Locked)"
+          aria-disabled="true"
+          style={{ opacity: 0.55, cursor: 'not-allowed' }}
+        >
           <div className="card-burst-accents right-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -112,11 +117,11 @@ export function ChooseYourClass() {
               <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </div>
-          <div className="class-pill-badge">11th MHT-CET</div>
+          <div className="class-pill-badge">11th MHT-CET (Locked)</div>
           <div className="class-card-icon">
             <Sparkles size={46} strokeWidth={2.2} />
           </div>
-        </Link>
+        </div>
 
         {/* Card 3: 12th JEE */}
         <Link to="/difficulty?class=CLASS_12&exam=JEE" className="class-glow-card" aria-label="Class 12th JEE">
@@ -141,8 +146,13 @@ export function ChooseYourClass() {
           </div>
         </Link>
 
-        {/* Card 4: 12th MHT-CET */}
-        <Link to="/difficulty?class=CLASS_12&exam=MHT_CET" className="class-glow-card" aria-label="Class 12th MHT-CET">
+        {/* Card 4: 12th MHT-CET (Locked) */}
+        <div
+          className="class-glow-card"
+          aria-label="Class 12th MHT-CET (Locked)"
+          aria-disabled="true"
+          style={{ opacity: 0.55, cursor: 'not-allowed' }}
+        >
           <div className="card-burst-accents right-burst" aria-hidden="true">
             <span className="burst-dash" />
             <span className="burst-dash" />
@@ -158,11 +168,11 @@ export function ChooseYourClass() {
               <path d="M 8 15 Q 75 3 152 14" stroke="#a855f7" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </div>
-          <div className="class-pill-badge">12th MHT-CET</div>
+          <div className="class-pill-badge">12th MHT-CET (Locked)</div>
           <div className="class-card-icon">
             <ShieldCheck size={46} strokeWidth={2.2} />
           </div>
-        </Link>
+        </div>
       </div>
 
       {/* Billowing Purple Nebula Clouds at bottom */}
