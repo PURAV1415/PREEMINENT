@@ -22,6 +22,7 @@
     "seed:class11-jee-chemistry-basic": "tsx src/seedClass11JeeMainChemistryBasic.ts",
     "seed:class11-jee-chemistry-moderate": "tsx src/seedClass11JeeMainChemistryModerate.ts",
     "seed:class11-jee-maths-basic": "tsx src/seedClass11JeeMainMathsBasic.ts",
+    "seed:class11-jee-maths-moderate": "tsx src/seedClass11JeeMainMathsModerate.ts",
     "seed:class12-jee-physics-basic": "tsx src/seedClass12JeeMainPhysicsBasic.ts",
     "seed:class12-jee-chemistry-basic": "tsx src/seedClass12JeeMainChemistryBasic.ts",
     "seed:class12-jee-maths-basic": "tsx src/seedClass12JeeMainMathsBasic.ts"
