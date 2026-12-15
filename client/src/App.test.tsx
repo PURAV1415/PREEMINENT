@@ -5,7 +5,7 @@ import { App, DifficultySelectionPage, SubjectSelectionPage } from "./App";
 import { readJson } from "./api";
 import { ContentManager } from "./components/ContentManager";
 import { getExamLabel, normalizeDifficultyCode, normalizeExamCode, resolveActiveExamParam } from "./exams";
-import { getNcertChapterInfo } from "./ncertChapters";
+import { extractChapterTitle, getNcertChapterInfo } from "./ncertChapters";
 
 describe("PREEMINENT client", () => {
   it("has a valid test harness", () => {
@@ -100,7 +100,7 @@ describe("PREEMINENT client", () => {
     expect(normalizeDifficultyCode("HARD")).toBe("HARD");
   });
 
-  it("numbers and labels chapter tests using NCERT order", () => {
+  it("labels chapter tests using the chapter name only", () => {
     expect(
       getNcertChapterInfo(
         "CLASS_11",
@@ -110,7 +110,7 @@ describe("PREEMINENT client", () => {
     ).toMatchObject({
       first: 2,
       last: 3,
-      displayName: "Chapters 2-3: Kinematics",
+      displayName: "Kinematics",
     });
   });
 
@@ -124,14 +124,14 @@ describe("PREEMINENT client", () => {
     ).toBeNull();
   });
 
-  it("uses the current rationalised NCERT numbering", () => {
+  it("uses the current rationalised NCERT order", () => {
     expect(
       getNcertChapterInfo(
         "CLASS_11",
         "Mathematics",
         "JEE Class 11 - Mathematics: Circle (MODERATE Chapter Preview)",
       ),
-    ).toMatchObject({ first: 10, displayName: "Chapter 10: Circle" });
+    ).toMatchObject({ first: 10, displayName: "Circle" });
 
     expect(
       getNcertChapterInfo(
@@ -139,17 +139,17 @@ describe("PREEMINENT client", () => {
         "Chemistry",
         "NEET UG Class 12 - Chemistry: Solutions (HARD Chapter Preview)",
       ),
-    ).toMatchObject({ first: 1, displayName: "Chapter 1: Solutions" });
+    ).toMatchObject({ first: 1, displayName: "Solutions" });
   });
 
-  it("numbers Class 12 Physics question-bank tests and their chapter aliases", () => {
+  it("labels Class 12 Physics question-bank tests and their chapter aliases", () => {
     expect(
       getNcertChapterInfo(
         "CLASS_12",
         "Physics",
         "JEE Main Class 12 - Physics: Current Electricity (BASIC Question Bank)",
       ),
-    ).toMatchObject({ first: 3, displayName: "Chapter 3: Current Electricity" });
+    ).toMatchObject({ first: 3, displayName: "Current Electricity" });
 
     expect(
       getNcertChapterInfo(
@@ -157,7 +157,7 @@ describe("PREEMINENT client", () => {
         "Physics",
         "JEE Main Class 12 - Physics: Moving Charges and Magnetism (BASIC Question Bank)",
       ),
-    ).toMatchObject({ first: 4, displayName: "Chapter 4: Moving Charges and Magnetism" });
+    ).toMatchObject({ first: 4, displayName: "Moving Charges and Magnetism" });
 
     expect(
       getNcertChapterInfo(
@@ -165,7 +165,7 @@ describe("PREEMINENT client", () => {
         "Physics",
         "JEE Main Class 12 - Physics: Magnetism and Matter (BASIC Question Bank)",
       ),
-    ).toMatchObject({ first: 5, displayName: "Chapter 5: Magnetism and Matter" });
+    ).toMatchObject({ first: 5, displayName: "Magnetism and Matter" });
 
     expect(
       getNcertChapterInfo(
@@ -173,7 +173,18 @@ describe("PREEMINENT client", () => {
         "Physics",
         "JEE Main Class 12 - Physics: Alternating Current (BASIC Question Bank)",
       ),
-    ).toMatchObject({ first: 7, displayName: "Chapter 7: Alternating Current" });
+    ).toMatchObject({ first: 7, displayName: "Alternating Current" });
+  });
+
+  it("extracts just the chapter name from a test title", () => {
+    expect(
+      extractChapterTitle(
+        "JEE Main Class 11 - Physics: Additional Basic Mathematics and Vectors for Physics (Supplementary) (BASIC Chapter Test)",
+      ),
+    ).toBe("Additional Basic Mathematics and Vectors for Physics (Supplementary)");
+    expect(
+      extractChapterTitle("JEE Main Class 11 - Chemistry: Atomic Structure (BASIC Chapter Test)"),
+    ).toBe("Atomic Structure");
   });
 
   it("renders registration, difficulty, subject, and admin UI without JEE Advanced options", () => {

@@ -191,6 +191,17 @@ export type NcertChapterInfo = ChapterRange & {
   displayName: string;
 };
 
+export function extractChapterTitle(testName: string): string {
+  const cleanName = testName
+    .trim()
+    .replace(/\s*\([^)]*\b(?:chapter\s+(?:preview|test)|question\s+bank)\b[^)]*\)\s*$/i, "")
+    .replace(/\s+\b(?:chapter\s+(?:preview|test)|question\s+bank)\s*$/i, "");
+  const titleStart = cleanName.indexOf(":");
+  return (titleStart >= 0 ? cleanName.slice(titleStart + 1) : cleanName)
+    .replace(/^chapters?\s+\d+\s*:\s*/i, "")
+    .trim() || testName.trim();
+}
+
 export function getNcertChapterInfo(
   academicClass: string,
   subject: string,
@@ -200,26 +211,14 @@ export function getNcertChapterInfo(
   const subjectKey = getSubjectKey(subject);
   if (!classNumber || !subjectKey) return null;
 
-  const cleanName = testName
-    .trim()
-    .replace(/\s*\([^)]*\b(?:chapter\s+(?:preview|test)|question\s+bank)\b[^)]*\)\s*$/i, "")
-    .replace(/\s+\b(?:chapter\s+(?:preview|test)|question\s+bank)\s*$/i, "");
-  const titleStart = cleanName.indexOf(":");
-  const title = (titleStart >= 0 ? cleanName.slice(titleStart + 1) : cleanName)
-    .replace(/^chapters?\s+\d+\s*:\s*/i, "")
-    .trim();
+  const title = extractChapterTitle(testName);
   const normalizedTitle = normalizeTitle(title);
   const range = NCERT_CHAPTER_ALIASES[`CLASS_${classNumber}:${subjectKey}`]?.[normalizedTitle];
   if (!range) return null;
 
-  const label =
-    range.first === range.last
-      ? `Chapter ${range.first}`
-      : `Chapters ${range.first}-${range.last}`;
-
   return {
     ...range,
     title,
-    displayName: `${label}: ${title}`,
+    displayName: title,
   };
 }
