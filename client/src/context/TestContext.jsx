@@ -95,6 +95,8 @@ export function TestProvider({ children }) {
       }
 
       // 3. Ensure any newly added SEED_QUESTIONS / SEED_TESTS are merged in
+      // Also remove retired Class 11 JEE Main mock test if cached in localStorage
+      initialTests = initialTests.filter(t => t.id !== 'test_jee_11_full');
       const existingQIds = new Set(initialQuestions.map(q => q.id));
       const missingQ = SEED_QUESTIONS.filter(q => !existingQIds.has(q.id));
       if (missingQ.length > 0) {

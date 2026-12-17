@@ -6,9 +6,14 @@ import {
   CLASS12_CHEM_BASIC_QUESTIONS,
   CLASS12_CHEM_BASIC_TESTS
 } from './class12ChemBasicData';
+import {
+  CLASS11_JEE_MAIN_MOCK_QUESTIONS,
+  CLASS11_JEE_MAIN_MOCK_TESTS
+} from './class11JeeMainMockTestsData';
 
 export const SEED_QUESTIONS = [
   ...CLASS12_CHEM_BASIC_QUESTIONS,
+  ...CLASS11_JEE_MAIN_MOCK_QUESTIONS,
   // --- Physics (Class 11 - JEE) ---
   {
     id: "q_phy_11_01",
@@ -338,23 +343,7 @@ export const SEED_QUESTIONS = [
 ];
 
 export const SEED_TESTS = [
-  // 1. Class 11 JEE Test
-  {
-    id: "test_jee_11_full",
-    title: "Class 11 JEE (Main) - Foundation Grand Mock Test",
-    exam: "JEE",
-    classLevel: "11",
-    subject: "PCM",
-    testType: "Full syllabus mock tests",
-    durationMinutes: 180,
-    totalMarks: 300,
-    positiveMarks: 4,
-    negativeMarks: 1,
-    isPublished: true,
-    scheduledAt: "2026-11-20T10:00:00.000Z",
-    instructions: "1. The test contains Physics, Chemistry, and Mathematics questions.\n2. +4 for every correct answer, -1 for incorrect answer in MCQs.\n3. Numerical questions carry +4 with zero negative marking.\n4. Use the question palette to navigate smoothly.",
-    questionIds: ["q_phy_11_01", "q_phy_11_02", "q_phy_11_03", "q_chem_11_01", "q_chem_11_02", "q_math_11_01", "q_math_11_02"]
-  },
+  ...CLASS11_JEE_MAIN_MOCK_TESTS,
   // 2. Class 11 MHT-CET Test
   {
     id: "test_cet_11_mock",
