@@ -1518,6 +1518,23 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const redirectParam = new URLSearchParams(location.search).get("redirect");
   const safeRedirect = redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//") ? redirectParam : null;
 
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/auth/me`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.user) return;
+        const role = data.user.role;
+        window.location.replace(
+          role === "ADMIN" ? "/admin" : role === "TEACHER" ? "/qp-setter" : safeRedirect ?? "/home"
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [safeRedirect]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
